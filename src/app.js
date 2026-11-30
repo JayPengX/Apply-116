@@ -1180,8 +1180,9 @@ loadAppData().then(D => {
       out.push({
         // you took only one of them: it is the one that has to reach its 標
         what: taken.length === 1 ? `${subj(taken[0].k)} ${taken[0].label}` : same ? `數A或數B ${either[0].label}` : either.map(i => `${ABBR[i.k]} ${i.label}`).join(' 或 '),
-        need: either.map(i => `${ABBR[i.k]} ${i.need ?? '?'}`).join(' 或 '),
-        mine: taken.length ? taken.map(i => `${ABBR[i.k]} ${i.mine}`).join('、') : '都沒考',
+        // the line already names the subject you took: just its numbers (要 6・你 3)
+        need: taken.length === 1 ? String(taken[0].need ?? '?') : same && either.every(i => i.need === either[0].need) ? String(either[0].need ?? '?') : either.map(i => `${ABBR[i.k]} ${i.need ?? '?'}`).join(' 或 '),
+        mine: taken.length === 1 ? String(taken[0].mine) : taken.length ? taken.map(i => `${ABBR[i.k]} ${i.mine}`).join('、') : '都沒考',
         gap: gaps.length ? Math.min(...gaps) : null,
       });
     }
@@ -1198,7 +1199,7 @@ loadAppData().then(D => {
   function cmpHTML(d, e) {
     if (e.tier === '不符' && !e.th.ok) {
       const parts = thFailParts(e.th);
-      const lines = parts.map(x => `<div class="rv-k">${esc(x.what)}</div><div class="rv-v">要 <b>${esc(x.need)}</b>，你 <b>${esc(x.mine)}</b>${x.gap > 0 ? ` <span class="delta down">差 ${x.gap}</span>` : ''}</div>`).join('');
+      const lines = parts.map(x => `<div class="rv-k">${esc(x.what)}</div><div class="rv-v rv-th"><span>要 <b>${esc(x.need)}</b></span><span>你 <b>${esc(x.mine)}</b></span>${x.gap > 0 ? `<span class="delta down">差 ${x.gap}</span>` : ''}</div>`).join('');
       return verdict(e.tier, `檢定沒過${parts.length > 1 ? ` ${parts.length} 項` : ''}`, `<div class="rv-grid">${lines}</div>`);
     }
     const c = e.cmp;
@@ -2178,15 +2179,18 @@ loadAppData().then(D => {
       const all = rows.flatMap(r => r.cells.filter(Boolean));
       const maxUp = Math.max(1, ...all.map(x => x.up));
       const bestOf = r => r.cells.filter(Boolean).reduce((a, x) => (x.up > (a ? a.up : 0) ? x : a), null);
-      const ranked = rows.map(r => ({ r, b: bestOf(r) })).filter(x => x.b && x.b.up > 0).sort((a, b) => b.b.up - a.b.up || (a.b.to - a.r.cur) - (b.b.to - b.r.cur));
+      // the step worth aiming for: the fewest 級分 that already get 90% of what this subject can give
+      // (國文 10 → 11 changes 293 系 and 10 → 14 changes 296: aim for 11)
+      const stepOf = r => { const top = bestOf(r); return top && r.cells.filter(Boolean).find(x => x.up >= top.up * 0.9) || top; };
+      const ranked = rows.map(r => ({ r, b: stepOf(r), top: bestOf(r) })).filter(x => x.b && x.b.up > 0).sort((a, b) => b.b.up - a.b.up || (a.b.to - a.r.cur) - (b.b.to - b.r.cur));
       const scale = c.mock ? `（${c.name}的級分）` : '';
       let hero;
       if (ranked.length) {
-        const { r, b } = ranked[0];
+        const { r, b, top } = ranked[0];
         const lv = c.mock ? levelIn(c.std, r.k, b.to) : levelOf(r.k, b.to);
         const tw = trendWord(series.out[r.k]);
         hero = `<section class="hero"><span class="eyebrow">${icon('target', 'sm')}最值得補強</span><h2>${subj(r.k)} 從 ${r.cur || '沒考'} 考到 ${b.to} 級分</h2>
-          <p>${scale ? `${scale.replace(/[（）]/g, '')}。` : ''}<b>${b.up}</b> 個校系落點變好${b.unlock ? `（${b.unlock} 個從過不了變成可以報）` : ''}。${lv && lv !== '未達底標' ? `${b.to} 級分達${c.mock ? '這次模考的' : '學測'}${lv}。` : ''}${tw ? `${esc(tw)}。` : ''}</p>
+          <p>${scale ? `${scale.replace(/[（）]/g, '')}。` : ''}${b.to - r.cur === 1 ? '只要多 1 級分，' : `多 ${b.to - r.cur} 級分，`}<b>${b.up}</b> 個校系落點變好${b.unlock ? `（${b.unlock} 個從過不了變成可以報）` : ''}。${top && top.to > b.to && top.up > b.up ? `再往上考到 ${top.to} 也只多 ${top.up - b.up} 個。` : ''}${lv && lv !== '未達底標' ? `${b.to} 級分達${c.mock ? '這次模考的' : '學測'}${lv}。` : ''}${tw ? `${esc(tw)}。` : ''}</p>
           ${ranked.length > 1 ? `<div class="alts">${ranked.slice(1, 4).map(x => `<span>${subj(x.r.k)} ${x.r.cur || '沒考'} → ${x.b.to}：${x.b.up} 個</span>`).join('')}</div>` : ''}</section>`;
       } else hero = `<section class="hero"><span class="eyebrow">${icon('target', 'sm')}最值得補強</span><h2>這些校系裡，每科多考 1–5 級分都不會改變落點</h2><p>換一個範圍看看（上面的「算哪些校系」）。</p></section>`;
       // one table: each subject now (with its 模考 trend), then what 1–5 more 級分 would do
@@ -2696,7 +2700,8 @@ loadAppData().then(D => {
     repDownload: () => download(`116選系報告-${todayISO()}.md`, ui.repText, 'text/markdown;charset=utf-8'),
     repShare: () => navigator.share({ title: '116 大學選系報告', text: ui.repText }).catch(() => {}),
     repClose: () => $('#report').close(),
-    moveShare: () => navigator.share({ title: '我的選系資料', text: '在另一台裝置打開這個連結，匯入我的選系資料', url: ui.moveLink }).catch(() => {}),
+    // only the link: iOS's 「拷貝」 in the share sheet copies the text instead of the url when there is text
+    moveShare: () => navigator.share({ title: '我的選系資料（在另一台裝置打開匯入）', url: ui.moveLink }).catch(() => {}),
     moveCopyLink: () => copyText(ui.moveLink, '已複製連結：傳給自己，在另一台打開'),
     moveCopyCode: () => copyText($('#mvCode').value, '已複製轉移碼'),
     movePaste: () => { const v = $('#mvPaste').value; if (!v.trim()) { toast('先貼上轉移碼或連結'); return; } unpackState(v).then(confirmImport, () => toast('轉移碼不完整或不是這個工具的')); },
