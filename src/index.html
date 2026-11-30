@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>116 大學選系：申請＋分發</title>
 <meta name="description" content="116 學年度大學選系：用學測、模考或目標分數，對照 115 一階篩選和分發錄取結果看個人申請和分發入學的落點；興趣測驗、學習歷程檢查、排六個志願、完整報告可給 AI。離線可用。">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161a21" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e141e" media="(prefers-color-scheme: dark)">
 <script>try{var t=(JSON.parse(localStorage.getItem('apply116-v1'))||{}).theme;if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>/*__CSS__*/</style>
 </head>
@@ -14,19 +14,21 @@
 <a class="skip" href="#main">跳到內容</a>
 <header class="appbar">
   <div class="appbar-in">
-    <a class="brand" href="#" data-tab="explore" aria-label="116 大學選系，回到找校系">
-      <span class="mark" aria-hidden="true">116</span>
-      <span class="brand-t"><b>大學選系</b><small>116 學年度 · 申請＋分發</small></span>
+    <a class="brand" href="./" data-tab="home" aria-label="大學選系，回到首頁">
+      <span class="mark" aria-hidden="true">選</span>
+      <span class="brand-t"><b>大學選系</b><small>116 申請＋分發</small></span>
     </a>
     <nav class="tabs" aria-label="主要功能" id="tabs"></nav>
     <div class="appbar-r">
-      <button class="countdown" id="countdown" data-tab="guide" hidden></button>
+      <button class="countdown" id="countdown" type="button" data-tab="guide" hidden></button>
+      <button class="spill" id="scorePill" type="button" data-act="ctxOpen" aria-haspopup="dialog"></button>
       <button class="icon-btn" id="themeBtn" type="button" aria-label="切換深色或淺色模式" title="切換深色／淺色"></button>
     </div>
   </div>
 </header>
 
 <main id="main">
+  <section class="view" id="view-home" aria-label="首頁" hidden><div class="wrap"><div class="page" id="home"></div></div></section>
   <section class="view" id="view-scores" aria-label="我的成績" hidden><div class="wrap"><div class="page" id="scores"></div></div></section>
   <section class="view" id="view-explore" aria-label="找校系">
     <div class="wrap explore">
@@ -35,15 +37,13 @@
       </section>
       <div class="results">
         <h1 class="sr">找校系</h1>
-        <div id="ctxExplore"></div>
         <div class="toolbar">
           <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="sr">搜尋校系</span>
             <input id="q" type="search" placeholder="搜尋校系，例如 東吳法律、台大資工、面試" autocomplete="off" enterkeyhint="search">
             <button class="clearq" id="clearQ" type="button" aria-label="清除搜尋" hidden><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             <kbd aria-hidden="true">/</kbd>
           </label>
-          <button class="btn fbtn" id="openFilters" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>篩選<span class="count" id="filterCount"></span></button>
-          <label class="selectbox"><span class="sr">排序</span>
+          <div class="qrow" id="qrow"><button class="btn fbtn" id="openFilters" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>篩選<span class="count" id="filterCount"></span></button><span id="pathSeg"></span><label class="selectbox"><span class="sr">排序</span>
             <select id="sort">
               <option value="chance">落點：穩過在前</option>
               <option value="select">去年門檻：高 → 低</option>
@@ -55,7 +55,7 @@
               <option value="code">校系代碼</option>
             </select>
             <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </label>
+          </label></div>
         </div>
         <div class="active" id="activeFilters" aria-label="目前的篩選"></div>
         <div class="overview" id="overview" aria-live="polite"></div>
@@ -107,6 +107,11 @@
 <dialog class="sheet move" id="xMode" aria-labelledby="xmTitle">
   <div class="sheet-h"><h2 id="xmTitle">怎麼寫這份考卷？</h2><button class="icon-btn" type="button" data-xact="modeClose" aria-label="關閉"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
   <div class="sheet-b" id="xmBody"></div>
+</dialog>
+
+<dialog class="sheet move" id="ctxSheet" aria-labelledby="ctxTitle">
+  <div class="sheet-h"><h2 id="ctxTitle">看落點用的成績</h2><button class="icon-btn" type="button" data-act="ctxClose" aria-label="關閉"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="sheet-b" id="ctxBody"></div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

@@ -135,10 +135,12 @@ loadAppData().then(D => {
   const LV_SHORT = { 頂標: '頂', 前標: '前', 均標: '均', 後標: '後', 底標: '底' };
   const LS = 'apply116-v1';
   const PAGE = 50;
-  // The order is the order you use it in: scores → departments → 志願; then how to improve, and the calendar.
-  const NAV = [['scores', '我的成績', '成績', 'mock'], ['explore', '找校系', '找校系', 'search'], ['plan', '我的志願', '志願', 'plan'], ['boost', '怎麼進步', '進步', 'boost'], ['exam', '考古題', '考古題', 'doc'], ['guide', '時程與規則', '時程', 'guide']];
-  const TABS = NAV.map(x => x[0]);
-  const HASH_TAB = { '#scores': 'scores', '#mock': 'scores', '#plan': 'plan', '#uac': 'explore', '#boost': 'boost', '#exam': 'exam', '#guide': 'guide' };
+  // Five places, each with one job: 首頁 (how am I doing), 找校系, 志願, 練習 (考古題 + 怎麼進步), 我的 (成績, 工具, 時程).
+  const NAV = [['home', '首頁', '首頁', 'home'], ['explore', '找校系', '找校系', 'search'], ['plan', '志願', '志願', 'plan'], ['exam', '練習', '練習', 'pencil'], ['scores', '我的', '我的', 'user']];
+  // pages under a place: 怎麼進步 belongs to 練習, 時程與規則 to 我的
+  const PARENT = { boost: 'exam', guide: 'scores' };
+  const TABS = [...NAV.map(x => x[0]), ...Object.keys(PARENT)];
+  const HASH_TAB = { '#home': 'home', '#explore': 'explore', '#scores': 'scores', '#me': 'scores', '#mock': 'scores', '#plan': 'plan', '#uac': 'explore', '#boost': 'boost', '#exam': 'exam', '#practice': 'exam', '#guide': 'guide' };
 
   const ICON = {
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -179,6 +181,11 @@ loadAppData().then(D => {
     compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
     book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
     shield: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.7-7 9-4-1.3-7-4.7-7-9V6z"/>',
+    home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+    pencil: '<path d="M14.5 5.5 18.5 9.5M4 20l1-5L15.5 4.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L9 19z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/>',
+    back: '<path d="m15 6-6 6 6 6"/>',
+    share: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>',
   };
   const icon = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
   /** A heading with its icon in a small tinted square: makes sections easy to find when scrolling. */
@@ -202,6 +209,7 @@ loadAppData().then(D => {
     have: [],
     // 分科: which subjects you will take and how to score them ({數甲: 'e' (estimate) | '0'–'60'}); null = follow 學測
     ast: null,
+    ob: 0,
   });
   /** 五標 tables: {國: {頂標: 13, …}, …}. A custom one (e.g. a 模考's) must have every level as 1–15 級分. */
   function copyStd(x) { return JSON.parse(JSON.stringify(x)); }
@@ -312,6 +320,8 @@ loadAppData().then(D => {
     out.src = out.mocks.some(m => m.id === s.src) ? s.src : 'test';
     out.hol = [...new Set(arr(s.hol, x => HOL.some(h => h[0] === x)))].slice(0, 3);
     out.have = [...new Set(arr(s.have, c => HAVE_CODES.includes(c)))];
+    // the first-visit steps were finished or skipped
+    out.ob = s.ob === 1 ? 1 : 0;
     // 考古題: results, 錯題本 and an exam in progress (checked again by the exam module)
     out.ex = s.ex && typeof s.ex === 'object' && !Array.isArray(s.ex) ? s.ex : {};
     out.quiz = Array.isArray(s.quiz) ? s.quiz.slice(0, 48).map(x => (Number.isInteger(x) && x >= 0 && x <= 5 ? x : 0)) : [];
@@ -333,7 +343,7 @@ loadAppData().then(D => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage blocked: keep working in memory */ } }, 150);
   }
-  const ui = { tab: 'explore', more: false, catsOpen: false, helpOpen: false, shown: PAGE, visible: 0, tryS: null, trySig: null, sheet: false, mf: null };
+  const ui = { tab: '', planTab: 'plan', ob: 1, more: false, catsOpen: false, helpOpen: false, shown: PAGE, visible: 0, tryS: null, trySig: null, sheet: false, mf: null };
 
   // ------------------------------------------------------------------ evaluation (cached until the scores in use change)
   let EV = new Map(), evSig = null;
@@ -608,12 +618,10 @@ loadAppData().then(D => {
   }
 
   // ------------------------------------------------------------------ small components
-  /** Signal bars (4 = safest), ✕ for 過不了, ? for 看不出. */
+  /** 落點 as answer-card bubbles: 穩過 fills 5, 應該過 4, 邊緣 3, 機會低 2, 過不了 none, 看不出 dashed. */
   const sigHTML = t => {
-    const n = TSIG[t];
-    if (n === 0) return `<i class="sig x" aria-hidden="true">${icon('x')}</i>`;
-    if (n < 0) return '<i class="sig q" aria-hidden="true"></i>';
-    return `<i class="sig" aria-hidden="true">${[1, 2, 3, 4].map(i => `<b class="${i <= n ? 'on' : ''}"></b>`).join('')}</i>`;
+    const n = TSIG[t], on = n > 0 ? n + 1 : 0;
+    return `<i class="sig${n < 0 ? ' q' : n === 0 ? ' x' : ''}" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<b class="${i <= on ? 'on' : ''}"></b>`).join('')}</i>`;
   };
   const pillHTML = (t, cls) => `<span class="pill ${t ? TC[t] : 't0'}${cls ? ' ' + cls : ''}" title="${t ? esc(TIER_SHORT[t]) : ''}">${t ? sigHTML(t) + TL[t] : '—'}</span>`;
   /** Where you rank among 115 考生 against where the cut fell: the shaded part got through. */
@@ -697,21 +705,6 @@ loadAppData().then(D => {
   }
   function listenHTML(v, kind) {
     return `<div class="segctl" role="group" aria-labelledby="lab-listen">${[['', '沒考'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['F', 'F']].map(([x, l]) => `<button type="button" data-listen="${x || 'none'}" aria-pressed="${(v || '') === x}">${l}</button>`).join('')}</div>`;
-  }
-  /** Which scores the 落點 on this page use, with a switch: the same bar on 找校系, 我的志願 and 怎麼進步. */
-  function ctxBarHTML() {
-    const c = cur(), has = hasScores(c.S);
-    const pick = st.mocks.length
-      ? `<span class="selectbox ctx-sel"><select data-srcsel aria-label="看落點用哪一份成績"><option value="test" ${c.mock ? '' : 'selected'}>學測級分${hasScores(st.scores) ? '' : '（還沒填）'}</option><optgroup label="模考">${mocksByDate().reverse().map(m => `<option value="${m.id}" ${c.mock === m ? 'selected' : ''}>${esc(mName(m))}・${mdText(m.d)}</option>`).join('')}</optgroup></select>${icon('chevD', 'sm')}</span>`
-      : '<b class="ctx-name">學測級分</b>';
-    let note = '';
-    if (c.mock) {
-      const lack = SCORE_KEYS.filter(k => L.val(c.thS, k) != null && !c.own.includes(k));
-      note = `檢定比${c.own.length ? '這次模考的五標' : stdName()}${c.own.length && lack.length ? `（${lack.map(k => ABBR[k]).join('、')}用${stdName()}）` : ''}；篩選用換算的學測級分（≈）比 115 門檻。`;
-    } else if (has) note = `檢定用${stdName()}。`;
-    return `<div class="ctxbar"><div class="ctx-top"><span class="ctx-lab">${icon('target', 'sm')}落點依據</span>${pick}<button class="btn sm ctx-edit" type="button" data-tab="scores" aria-label="${has ? '改成績' : '輸入成績'}" title="${has ? '改成績' : '輸入成績'}">${icon('edit', 'sm')}<span class="lbl">${has ? '改成績' : '輸入成績'}</span></button></div>
-      ${has ? sgridHTML(c.thS, c.std, scoreCols().filter(k => k === '聽' ? c.thS.聽 : L.val(c.thS, k) != null)) : '<p class="ctx-none">還沒有成績：先到「我的成績」填學測級分（或目標分數），或存一次模考。</p>'}
-      ${note ? (c.mock ? `<details class="ctx-how"><summary>${icon('info', 'sm')}模考怎麼看落點</summary><p class="ctx-note">${esc(note)}</p>${Object.keys(c.eq).length ? `<p class="ctx-note">換算的學測級分：${SCORE_KEYS.filter(k => c.eq[k]).map(k => `${ABBR[k]} ${c.eq[k].g}`).join('、')}</p>` : ''}</details>` : `<p class="ctx-note">${esc(note)}</p>`) : ''}</div>`;
   }
   // ------------------------------------------------------------------ 模考紀錄
   const mocksByDate = () => st.mocks.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
@@ -1026,10 +1019,19 @@ loadAppData().then(D => {
   }
   function renderScores() {
     const el = $('#scores'), m = srcMock();
-    const head = `<header class="page-h"><div><h1 class="hi">${icon('mock')}<span>我的成績</span></h1><p>選一份成績，找校系、志願和怎麼進步都會用它看落點。116 學測成績 2/25 公布前，可以用模考或目標分數。</p></div></header>`;
+    const theme = st.theme || 'auto';
+    const head = `<header class="page-h"><div><h1>我的</h1><p>成績、模考和工具。資料只存在這台裝置，沒有帳號也不上傳。</p></div></header>
+      <section class="tools" aria-label="工具">
+        <button type="button" class="tool" data-tab="guide">${icon('cal')}<b>時程與規則</b><small>申請入學每一步</small></button>
+        <button type="button" class="tool" data-act="moveOpen">${icon('upload')}<b>換裝置／備份</b><small>用連結或轉移碼帶走</small></button>
+        <button type="button" class="tool" data-act="reportOpen">${icon('doc')}<b>完整報告</b><small>可以貼給 AI 或老師</small></button>
+        <button type="button" class="tool" data-act="quizOpen">${icon('compass')}<b>興趣測驗</b><small>${quizResult(st.quiz) ? '結果 ' + quizResult(st.quiz).code.join('') : '48 題，約 5 分鐘'}</small></button>
+      </section>
+`;
+    const themeRow = `<div class="theme-row"><span>外觀</span><div class="segctl" role="group" aria-label="外觀">${[['auto', '跟系統'], ['light', '淺色'], ['dark', '深色']].map(([k, l]) => `<button type="button" data-act="theme" data-theme="${k}" aria-pressed="${theme === k}">${l}</button>`).join('')}</div></div>`;
     const editor = ui.mf ? mockFormHTML() : m ? mockViewHTML(m) : `<section class="sec score-panel" id="scorePanel">${scoreEditor()}</section>`;
     keepFocus(el, () => {
-      el.innerHTML = head + `<section class="sec">${hIcon('sliders', '看落點用哪一份成績')}<p class="sub">按一下換。每次模考存一筆，就能比較。</p>${sourceCardsHTML()}</section>` + editor + (ui.mf ? '' : (U && hasScores(cur().S) ? astEditorHTML() : '') + resultCardHTML() + strengthHTML()) + (st.mocks.length && !ui.mf ? trendHTML(scopeDepts()) : '') + `<section class="sec">${mockRefHTML()}</section>`;
+      el.innerHTML = head + `<section class="sec" id="srcPick">${hIcon('sliders', '看落點用哪一份成績')}<p class="sub">按一下換。每次模考存一筆，就能比較。116 學測成績 2/25 公布前，可以用模考或目標分數。</p>${sourceCardsHTML()}</section>` + editor + (ui.mf ? '' : (U && hasScores(cur().S) ? astEditorHTML() : '') + resultCardHTML() + strengthHTML()) + (st.mocks.length && !ui.mf ? trendHTML(scopeDepts()) : '') + `<section class="sec">${mockRefHTML()}</section>` + themeRow;
     });
   }
 
@@ -1138,11 +1140,7 @@ loadAppData().then(D => {
     }).join('')}</div>`;
   }
   /** First visit: the whole tool in three steps. */
-  const startHTML = () => `<div class="start"><h2>三步驟選系</h2><ol class="steps3">
-      <li><b>輸入成績</b><span>學測級分、模考或目標分數。模考會用它自己的五標。</span></li>
-      <li><b>找校系</b><span>每個系標出落點（穩過、應該過、邊緣、機會低），按 ☆ 收藏。</span></li>
-      <li><b>排志願</b><span>最多 6 個，檢查穩衝搭配、甄試撞期和要交的資料。</span></li></ol>
-    <button class="btn primary" type="button" data-tab="scores">${icon('edit', 'sm')}先輸入成績</button><span class="hint">不輸入也可以先看各系的條件。</span></div>`;
+  const startHTML = () => `<div class="start"><div><b>輸入成績，每個系就會標出落點</b><span>學測級分、模考或目標分數都可以。</span></div><button class="btn primary" type="button" data-act="obStart">${icon('edit', 'sm')}輸入成績</button></div>`;
   const pathSegHTML = () => `<div class="segctl" role="group" aria-label="看哪條路">${[['both', '申請＋分發'], ['app', '只看申請'], ['uac', '只看分發']].map(([k, l]) => `<button type="button" data-path="${k}" aria-pressed="${st.f.path === k}">${l}</button>`).join('')}</div>`;
   function renderOverview(base) {
     const el = $('#overview');
@@ -1150,8 +1148,8 @@ loadAppData().then(D => {
     const p = U ? st.f.path : 'app';
     const outCats = p === 'uac' ? 0 : baseFiltered('cats').length - baseFiltered().length;
     const nU = base.filter(d => d.isU).length;
-    const path = U ? `<div class="pathbar">${pathSegHTML()}
-      <p class="hint">${p === 'both' ? `同一個系看申請一階和分發（學測＋分科）兩條路，標籤用比較有機會的那條${nU ? `；另有 ${fmtN(nU)} 個只有分發的系組` : ''}。` : p === 'uac' ? '分發只看學測＋分科加權總分，跟 115 最低錄取分數比。一階、二階的篩選只適用申請。' : '只看申請入學一階。'}${p !== 'app' && hasScores() && !hasAst() ? ' <button class="textbtn" type="button" data-tab="scores">還沒選分科，到我的成績選</button>' : ''}</p></div>` : '';
+    const pathNote = p === 'both' ? `同一個系看申請一階和分發（學測＋分科）兩條路，標籤用比較有機會的那條${nU ? `；另有 ${fmtN(nU)} 個只有分發的系組` : ''}。` : p === 'uac' ? '分發只看學測＋分科加權總分，跟 115 最低錄取分數比。一階、二階的篩選只適用申請。' : '只看申請入學一階。';
+    const path = U && p !== 'app' && hasScores() && !hasAst() ? `<p class="hint ov-ast">分發要先選分科 <button class="textbtn" type="button" data-act="ctxEdit">到「我的」選</button></p>` : '';
     const head = `${path}<div class="ov-t"><h2><b class="num">${fmtN(base.length)}</b> 個${p === 'uac' ? '分發系組' : '校系'}${scope ? ' · ' + esc(scope) : ''}</h2>${outCats > 0 ? `<button class="textbtn ov-note" type="button" data-act="showCats">另有 ${fmtN(outCats)} 個特殊組別沒列出</button>` : ''}</div>`;
     if (!hasScores()) {
       el.innerHTML = `${startHTML()}<div class="ov-h">${head}</div>`;
@@ -1163,10 +1161,10 @@ loadAppData().then(D => {
     const W = ui.ovW || Math.max(280, Math.min(innerWidth - 64, 820));
     requestAnimationFrame(() => { ui.ovW = el.clientWidth || ui.ovW; });
     el.innerHTML = `<div class="ov-h">${head}</div>
-      ${tierBarHTML(c, base.length, { width: W, tiers: st.f.tiers, label: '落點分布' })}
+      ${tierBarHTML(c, base.length, { small: true, tiers: st.f.tiers, label: '落點分布' })}
       <div class="legend" role="group" aria-label="一階過得了嗎？按一下隱藏或顯示">${TIERS.map(t => `<button type="button" class="lg ${TC[t]}" data-tier="${t}" aria-pressed="${st.f.tiers.includes(t)}" title="${esc(TIER_SHORT[t])}">${sigHTML(t)}${TL[t]}<b>${c[t] || 0}</b></button>`).join('')}</div>
-      <details class="tierhelp" id="tierHelp" ${ui.helpOpen ? 'open' : ''}><summary>${icon('info', 'sm')}這些標籤怎麼判斷？</summary><ul class="tierdefs">${TIERS.map(t => `<li>${pillHTML(t)}<span>${esc(TIER_HELP[t])}</span></li>`).join('')}</ul><p class="hint">標籤也是篩選：按一下隱藏或顯示。只是估計，不是錄取機率。</p>${U ? `<p class="hint"><b>分發</b>：學測、分科都換成 60 級分照權重加總，比 115 最低錄取分數。每科平均多 ${L.UAC_SAFE} 級分以上＝穩過，過 115 最低＝應該過，差 ${-L.UAC_REACH} 以內＝邊緣；檢定沒過或沒考要用的科目＝過不了；術科、116 新系組＝看不出。116 最低登記標準 7/29 才公布，沒算。</p>` : ''}</details>
-      ${st.f.groups.length ? '' : `<button class="textbtn ov-explore" type="button" data-act="goStrength">${icon('compass', 'sm')}不知道選哪個學群？從強項和興趣看</button>`}`;
+      <details class="tierhelp" id="tierHelp" ${ui.helpOpen ? 'open' : ''}><summary>${icon('info', 'sm')}這些標籤怎麼判斷？</summary>${U ? `<p class="hint">${pathNote}</p>` : ''}<ul class="tierdefs">${TIERS.map(t => `<li>${pillHTML(t)}<span>${esc(TIER_HELP[t])}</span></li>`).join('')}</ul><p class="hint">標籤也是篩選：按一下隱藏或顯示。只是估計，不是錄取機率。</p>${U ? `<p class="hint"><b>分發</b>：學測、分科都換成 60 級分照權重加總，比 115 最低錄取分數。每科平均多 ${L.UAC_SAFE} 級分以上＝穩過，過 115 最低＝應該過，差 ${-L.UAC_REACH} 以內＝邊緣；檢定沒過或沒考要用的科目＝過不了；術科、116 新系組＝看不出。116 最低登記標準 7/29 才公布，沒算。</p>` : ''}</details>
+      ${st.f.groups.length ? '' : `<button class="textbtn ov-explore" type="button" data-act="goStrength">${icon('compass', 'sm')}不知道讀什麼？</button>`}`;
   }
 
   // ------------------------------------------------------------------ result rows
@@ -1317,8 +1315,7 @@ loadAppData().then(D => {
     if ($('#q').value !== st.f.q && document.activeElement !== $('#q')) $('#q').value = st.f.q;
     $('#clearQ').hidden = !st.f.q;
     $('#sort').value = st.f.sort;
-    // first visit: the start card says what to do, so the empty 落點依據 bar waits until there are scores
-    keepFocus($('#ctxExplore'), () => { $('#ctxExplore').innerHTML = hasScores() ? ctxBarHTML() : ''; });
+    keepFocus($('#pathSeg'), () => { $('#pathSeg').innerHTML = U ? pathSegHTML() : ''; });
     const base = exploreBase();
     renderFilterPanel();
     renderActive();
@@ -1497,9 +1494,16 @@ loadAppData().then(D => {
       return (who ? who + '：' : '') + s;
     }).join('；');
   }
+  /** 申請 and 分發 for one 系, side by side: the answer before the detail. */
+  function pathTiles(d) {
+    const e = EV.get(d.c), u = UTWIN[d.c] && uBestOf(d), ue = u && UEV.get(u.c);
+    if (!e && !ue) return '';
+    const tile = (lab, t, sub) => `<div class="ptile ${TC[t]}"><span class="pt-l">${lab}</span>${sigHTML(t)}<b>${TL[t]}</b><small>${sub}</small></div>`;
+    return `<div class="ptiles">${e ? tile('申請・一階', e.tier, esc(TIER_SHORT[e.tier])) : ''}${ue ? tile('分發', ue.tier, ue.margin != null ? `你約 ${ue.total.toFixed(0)}・115 最低 ${ue.cut.toFixed(0)}` : esc(TIER_SHORT[ue.tier])) : ''}</div>`;
+  }
   function detailBody(d) {
     const e = EV.get(d.c);
-    let h = '';
+    let h = pathTiles(d);
     if (e) {
       const more = [...e.reasons.slice(1).map(tw), ...e.warnings.map(tw)];
       const tags = warnTags(e);
@@ -1507,7 +1511,7 @@ loadAppData().then(D => {
         ${e.reasons[0] ? `<p class="v-why">${esc(tw(e.reasons[0]))}</p>` : ''}
         ${more.length ? `<details class="v-more"><summary>${icon('alert', 'sm')}<span>${tags.length ? esc(tags.join('・')) : `還有 ${more.length} 件事`}</span>${icon('chevD', 'sm')}</summary><ul>${more.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}</div>`;
     } else {
-      h += `<div style="margin-top:18px">${noteHTML('info', '輸入成績後，這裡會逐關比較你和 115 的門檻，判斷落點。 <button class="textbtn" type="button" data-tab="scores">去輸入成績</button>')}</div>`;
+      h += `<div style="margin-top:18px">${noteHTML('info', '輸入成績後，這裡會逐關比較你和 115 的門檻，判斷落點。 <button class="textbtn" type="button" data-act="obStart">去輸入成績</button>')}</div>`;
     }
     h += stage1HTML(d, e) + stage2HTML(d);
     const et = entranceText(d.r115);
@@ -1533,6 +1537,7 @@ loadAppData().then(D => {
     $('#dSchool').textContent = sch(d);
     $('#dTitle').innerHTML = nameHTML(d.n);
     $('#dBadge').innerHTML = schBadge(d, 'lg');
+    $('#detail').style.setProperty('--sh', Math.round((+d.sid * 137.508) % 360));
     $('#dMeta').innerHTML = [d.c, d.city, isPub(d) ? '公立' : '私立', d.g.join('、')].map(x => `<span class="pt">${esc(x)}</span>`).join('');
     body.innerHTML = detailBody(d);
     $('#dFoot').innerHTML = detailFoot(d);
@@ -1738,7 +1743,7 @@ loadAppData().then(D => {
     for (let i = 0; i < 6; i++) {
       const d = P[i];
       if (!d) { slots += `<li class="slot empty"><span class="no">${i + 1}</span><span>${i === P.length ? (favs.some(f => !st.plan.includes(f.c)) ? '空位：從下面的收藏按「排入志願」' : '空位：到「找校系」收藏後排進來') : '空位'}</span></li>`; continue; }
-      slots += `<li class="slot" data-code="${d.c}"><span class="no">${i + 1}</span>${pillHTML(tierOf(d))}
+      slots += `<li class="slot" data-code="${d.c}"><span class="no" data-drag="${d.c}" title="按住拖曳換順序" aria-hidden="true">${i + 1}</span>${pillHTML(tierOf(d))}
         <div class="s-main" data-open="${d.c}" role="button" tabindex="0"><div class="s-t"><span class="sch">${esc(sch(d))}</span>${nameHTML(d.n)}</div><div class="s-d"><span>${icon('cal', 'xs')}${esc(daysText(d))}</span><span>${icon('doc', 'xs')}截止 ${esc(rocDate(d.dd))}</span><span>${icon('flag', 'xs')}放榜 ${esc(rocDate(d.rd))}</span></div></div>
         <div class="ctrl"><button type="button" data-up="${d.c}" aria-label="上移" title="上移" ${i === 0 ? 'disabled' : ''}>${icon('up', 'sm')}</button><button type="button" data-down="${d.c}" aria-label="下移" title="下移" ${i === P.length - 1 ? 'disabled' : ''}>${icon('down', 'sm')}</button><button type="button" data-plan="${d.c}" aria-label="移出志願" title="移出志願">${icon('x', 'sm')}</button></div></li>`;
     }
@@ -1750,21 +1755,24 @@ loadAppData().then(D => {
       return `<li class="fav">${pillHTML(tierOf(d))}<div class="s-main" data-open="${d.c}" role="button" tabindex="0"><div class="s-t"><span class="sch">${esc(sch(d))}</span>${nameHTML(d.n)}</div><div class="s-d"><span>${icon('cal', 'xs')}${esc(daysText(d))}</span><span class="pts">${partsHTML(d)}</span></div></div>
         <div class="fav-act"><button class="btn sm${pi >= 0 ? '' : ' primary'}" type="button" data-plan="${d.c}">${pi >= 0 ? `移出第 ${pi + 1} 志願` : `${icon('plus', 'sm')}排入志願`}</button><button class="star" type="button" data-fav="${d.c}" aria-pressed="true" aria-label="取消收藏：${esc(sch(d) + d.n)}" title="取消收藏">${icon('star')}</button></div></li>`;
     }).join('');
-    const h = `<header class="page-h"><div><h1 class="hi">${icon('plan')}<span>我的志願</span></h1><p>最多 6 個，順序就是你的偏好。</p></div>
-      <div class="page-actions"><button class="btn sm primary" type="button" data-act="reportOpen">${icon('doc', 'sm')}完整報告（可給 AI）</button>${P.length || favs.length ? `<button class="btn sm" type="button" data-act="copyPlan">${icon('copy', 'sm')}複製文字</button><button class="btn sm" type="button" data-act="csvPlan">${icon('download', 'sm')}下載 CSV</button><button class="btn sm" type="button" data-act="printPlan">${icon('print', 'sm')}列印</button>` : ''}</div></header>
-      ${ctxBarHTML()}
-      <div class="plan-grid">
-        <section class="sec">${hIcon('plan', '六個志願')}<p class="sub">已排 ${P.length}/6</p><ol class="slots" id="planList">${slots}</ol></section>
-        <section class="sec">${hIcon('shield', '檢查')}<p class="sub">落點搭配、撞期、同校規定和費用</p><div class="mix" aria-label="六個志願的落點">${mix}</div>
-          ${checks.length ? `<ul class="checks">${checks.map(x => `<li class="check ${x.state}"><span class="ic">${icon(IC[x.state])}</span><div><b>${esc(x.title)}</b>${x.body ? (x.body.startsWith('<') ? x.body : `<p>${x.body}</p>`) : ''}</div></li>`).join('')}</ul>` : '<p class="hint" style="margin-top:14px">排入志願後，這裡會檢查穩衝搭配、甄試撞期和同校擇一報名。</p>'}
-        </section>
-      </div>
-      <section class="sec">${hIcon('star', '收藏')}<p class="sub">${favs.length ? `${favs.length} 個 · 從這裡排進志願` : '在「找校系」按星號收藏想考慮的校系'}</p>${favs.length ? `<ol class="favs" id="favList">${favRows}</ol>` : `<div style="margin-top:14px"><button class="btn primary" type="button" data-tab="explore">${icon('search', 'sm')}去找校系</button></div>`}</section>
-      ${haveHTML(P)}
-      ${prepHTML(P)}
-      ${P.length ? `<section class="sec">${hIcon('cal', '二階行事曆')}<p class="sub">審查資料截止、甄試、放榜和統一日期</p>${calendarHTML(P)}</section>` : ''}
-      <section class="sec no-print">${hIcon('download', '換裝置與備份')}<p class="sub">資料只存在這台裝置，沒有帳號也不上傳。手機和電腦之間用連結或轉移碼帶過去。</p>
-        <div class="page-actions" style="margin-top:14px"><button class="btn sm primary" type="button" data-act="moveOpen">${icon('upload', 'sm')}換裝置／備份</button></div></section>`;
+    const pt = ['plan', 'fav', 'prep'].includes(ui.planTab) ? ui.planTab : 'plan';
+    const tabs = [['plan', '志願', `${P.length}/6`], ['fav', '收藏', String(favs.length)], ['prep', '準備清單', '']];
+    // the 6 picks: their balance as one bar, problems flagged above the list
+    const n = {};
+    P.forEach(d => { const t = tierOf(d); n[t] = (n[t] || 0) + 1; });
+    const bad = checks.filter(x => x.state === 'bad' || x.state === 'warn'), rest = checks.filter(x => !bad.includes(x));
+    const checkLi = x => `<li class="check ${x.state}"><span class="ic">${icon(IC[x.state])}</span><div><b>${esc(x.title)}</b>${x.body ? (x.body.startsWith('<') ? x.body : `<p>${x.body}</p>`) : ''}</div></li>`;
+    const planBody = `${P.length ? `<section class="sec mixcard"><div class="mix-h"><b>搭配</b><span class="mix" aria-label="六個志願的落點">${mix}</span></div>${tierBarHTML(n, P.length, { small: true, label: '六個志願的落點' })}</section>` : ''}
+      ${bad.length ? `<ul class="checks warns">${bad.map(checkLi).join('')}</ul>` : ''}
+      <section class="sec">${hIcon('plan', '六個志願')}<p class="sub">已排 ${P.length}/6・順序就是你的偏好</p><ol class="slots" id="planList">${slots}</ol></section>
+      ${rest.length ? `<section class="sec">${hIcon('shield', '檢查')}<p class="sub">落點搭配、撞期、同校規定和費用</p><ul class="checks">${rest.map(checkLi).join('')}</ul></section>` : ''}
+      ${P.length ? `<section class="sec">${hIcon('cal', '二階行事曆')}<p class="sub">審查資料截止、甄試、放榜和統一日期</p>${calendarHTML(P)}</section>` : ''}`;
+    const favBody = `<section class="sec">${hIcon('star', '收藏')}<p class="sub">${favs.length ? `${favs.length} 個 · 從這裡排進志願` : '在「找校系」按星號收藏想考慮的校系'}</p>${favs.length ? `<ol class="favs" id="favList">${favRows}</ol>` : `<div style="margin-top:14px"><button class="btn primary" type="button" data-tab="explore">${icon('search', 'sm')}去找校系</button></div>`}</section>`;
+    const prepBody = haveHTML(P) + prepHTML(P);
+    const h = `<header class="page-h"><div><h1>志願</h1><p>最多 6 個，順序就是你的偏好。</p></div>
+      <div class="page-actions"><button class="btn sm primary" type="button" data-act="reportOpen">${icon('doc', 'sm')}完整報告（可給 AI）</button>${P.length || favs.length ? `<button class="btn sm" type="button" data-act="copyPlan" aria-label="複製文字" title="複製文字">${icon('copy', 'sm')}<span class="lbl">複製文字</span></button><button class="btn sm" type="button" data-act="csvPlan" aria-label="下載 CSV" title="下載 CSV">${icon('download', 'sm')}<span class="lbl">CSV</span></button><button class="btn sm" type="button" data-act="printPlan" aria-label="列印" title="列印">${icon('print', 'sm')}<span class="lbl">列印</span></button>` : ''}</div></header>
+      <div class="segctl ptabs" role="group" aria-label="志願、收藏、準備清單">${tabs.map(([k, l, c]) => `<button type="button" data-act="planTab" data-pt="${k}" aria-pressed="${pt === k}">${l}${c ? `<span class="num">${c}</span>` : ''}</button>`).join('')}</div>
+      ${pt === 'plan' ? planBody : pt === 'fav' ? favBody : prepBody}`;
     keepFocus($('#plan'), () => { $('#plan').innerHTML = h; });
   }
   function planText() {
@@ -2153,18 +2161,18 @@ loadAppData().then(D => {
   }
   function renderBoost() {
     const el = $('#boost'), c = cur();
-    const head = `<header class="page-h"><div><h1 class="hi">${icon('boost')}<span>怎麼進步</span></h1><p>哪一科多考幾級分，能讓最多校系的落點變好。</p></div></header>`;
+    const head = `<button class="backlink" type="button" data-tab="exam">${icon('back', 'sm')}練習</button><header class="page-h"><div><h1>怎麼進步</h1><p>哪一科多考幾級分，能讓最多校系的落點變好。</p></div></header>`;
     if (!hasScores(c.S)) {
-      el.innerHTML = head + ctxBarHTML();
+      el.innerHTML = head + `<div class="start"><div><b>先輸入成績</b><span>有成績才能算每一科多考幾級分的效果。</span></div><button class="btn primary" type="button" data-act="obStart">${icon('edit', 'sm')}輸入成績</button></div>`;
       return;
     }
     const scope = boostScope();
-    el.innerHTML = head + ctxBarHTML() + scopeBarHTML(scope.length) + '<div class="sec"><p class="hint">計算中…</p></div>';
+    el.innerHTML = head + scopeBarHTML(scope.length) + '<div class="sec"><p class="hint">計算中…</p></div>';
     clearTimeout(renderBoost.t);
     renderBoost.t = setTimeout(() => {
       if (ui.tab !== 'boost') return;
       if (!scope.length) {
-        el.innerHTML = head + ctxBarHTML() + scopeBarHTML(0) + `<div class="cta">${icon('info')}<div>${emptyScopeHTML()}</div></div>`;
+        el.innerHTML = head + scopeBarHTML(0) + `<div class="cta">${icon('info')}<div>${emptyScopeHTML()}</div></div>`;
         return;
       }
       const { rows: allRows, blockers: allBlockers } = boostData(scope);
@@ -2178,11 +2186,8 @@ loadAppData().then(D => {
       const allToggle = untaken.length ? `<label class="fcheck boost-all"><input type="checkbox" id="boostAll" ${st.f.untaken ? 'checked' : ''}> 也算沒考的科目（${untaken.map(k => ABBR[k]).join('、')}）和用到它們的系，想加考的話</label>` : '';
       const all = rows.flatMap(r => r.cells.filter(Boolean));
       const maxUp = Math.max(1, ...all.map(x => x.up));
-      const bestOf = r => r.cells.filter(Boolean).reduce((a, x) => (x.up > (a ? a.up : 0) ? x : a), null);
       // the step worth aiming for: the fewest 級分 that already get 90% of what this subject can give
-      // (國文 10 → 11 changes 293 系 and 10 → 14 changes 296: aim for 11)
-      const stepOf = r => { const top = bestOf(r); return top && r.cells.filter(Boolean).find(x => x.up >= top.up * 0.9) || top; };
-      const ranked = rows.map(r => ({ r, b: stepOf(r), top: bestOf(r) })).filter(x => x.b && x.b.up > 0).sort((a, b) => b.b.up - a.b.up || (a.b.to - a.r.cur) - (b.b.to - b.r.cur));
+      const ranked = bestSteps(rows);
       const scale = c.mock ? `（${c.name}的級分）` : '';
       let hero;
       if (ranked.length) {
@@ -2191,7 +2196,8 @@ loadAppData().then(D => {
         const tw = trendWord(series.out[r.k]);
         hero = `<section class="hero"><span class="eyebrow">${icon('target', 'sm')}最值得補強</span><h2>${subj(r.k)} 從 ${r.cur || '沒考'} 考到 ${b.to} 級分</h2>
           <p>${scale ? `${scale.replace(/[（）]/g, '')}。` : ''}${b.to - r.cur === 1 ? '只要多 1 級分，' : `多 ${b.to - r.cur} 級分，`}<b>${b.up}</b> 個校系落點變好${b.unlock ? `（${b.unlock} 個從過不了變成可以報）` : ''}。${top && top.to > b.to && top.up > b.up ? `再往上考到 ${top.to} 也只多 ${top.up - b.up} 個。` : ''}${lv && lv !== '未達底標' ? `${b.to} 級分達${c.mock ? '這次模考的' : '學測'}${lv}。` : ''}${tw ? `${esc(tw)}。` : ''}</p>
-          ${ranked.length > 1 ? `<div class="alts">${ranked.slice(1, 4).map(x => `<span>${subj(x.r.k)} ${x.r.cur || '沒考'} → ${x.b.to}：${x.b.up} 個</span>`).join('')}</div>` : ''}</section>`;
+          ${ranked.length > 1 ? `<div class="alts">${ranked.slice(1, 4).map(x => `<span>${subj(x.r.k)} ${x.r.cur || '沒考'} → ${x.b.to}：${x.b.up} 個</span>`).join('')}</div>` : ''}
+          ${EXAM_SUBJ[r.k] ? `<button class="btn hlbtn" type="button" data-act="xquick" data-subj="${EXAM_SUBJ[r.k]}">${icon('pencil', 'sm')}練 ${EXAM_SUBJ[r.k]} 10 題</button>` : ''}</section>`;
       } else hero = `<section class="hero"><span class="eyebrow">${icon('target', 'sm')}最值得補強</span><h2>這些校系裡，每科多考 1–5 級分都不會改變落點</h2><p>換一個範圍看看（上面的「算哪些校系」）。</p></section>`;
       // one table: each subject now (with its 模考 trend), then what 1–5 more 級分 would do
       // One card per subject, most useful first: a small bar chart (taller = more 系 get a better 落點; the
@@ -2236,7 +2242,7 @@ loadAppData().then(D => {
       if (!ui.tryS || ui.trySig !== c.sig) { ui.tryS = { ...c.thS }; ui.trySig = c.sig; }
       const sc = tryScale();
       const tryGrid = SCORE_KEYS.filter(k => st.f.untaken || taken(k) || L.val(ui.tryS, k) != null).map(k => sliderHTML('try', k, subj(k), L.val(ui.tryS, k) || 0, 15, sc)).join('');
-      el.innerHTML = head + ctxBarHTML() + scopeBarHTML(scope.length) + allToggle + hero +
+      el.innerHTML = head + hero + scopeBarHTML(scope.length) + allToggle +
         `<section class="sec">${hIcon('boost', '每一科多考幾級分，有幾個系變好？')}<p class="sub">柱子上是落點變好的系數，下面是考到幾級分${c.mock ? `（${esc(c.name)}的級分和五標）` : ''}。按一根柱子看那個分數的變化。</p><p class="gains-base">現在${esc(GOOD)} <b>${fmtN(good0)}</b> 個・過不了 <b>${fmtN(scope.filter(d => tierOf(d) === '不符').length)}</b> 個・共 ${fmtN(scope.length)} 個系</p>${grid}</section>
         <section class="sec">${hIcon('alert', '擋住你的檢定')}<p class="sub">因此進不了一階的校系數</p>${blockHTML}</section>
         <section class="sec" id="trySec">${hIcon('sliders', '試算')}<p class="sub">暫時改級分看落點怎麼變，不會改掉你存的成績。${c.mock ? `用${esc(c.name)}的級分和五標試算，跟上面「落點依據」一樣（篩選會照排名換算成學測級分）。` : ''}</p><div class="try-act"><button class="btn sm" type="button" data-act="tryReset">${icon('reset', 'sm')}改回「${esc(c.name)}」</button></div><div class="try-grid">${tryGrid}</div><div id="tryOut"></div></section>`;
@@ -2437,6 +2443,121 @@ loadAppData().then(D => {
     };
     return `<section class="d-sec">${hIcon('fork', '分發入學（考分科）', 'h3', '<small>116 分發分則</small>')}${us.map(row).join('')}</section>`;
   }
+
+  // ------------------------------------------------------------------ 首頁
+  /** The fewest 級分 per subject that already get most of what it can do, best first (shared by 首頁, 練習, 怎麼進步). */
+  function bestSteps(rows) {
+    const bestOf = r => r.cells.filter(Boolean).reduce((a, x) => (x.up > (a ? a.up : 0) ? x : a), null);
+    // 國文 10 → 11 changes 293 系 and 10 → 14 changes 296: aim for 11
+    const stepOf = r => { const top = bestOf(r); return top && r.cells.filter(Boolean).find(x => x.up >= top.up * 0.9) || top; };
+    return rows.map(r => ({ r, b: stepOf(r), top: bestOf(r) })).filter(x => x.b && x.b.up > 0).sort((a, b) => b.b.up - a.b.up || (a.b.to - a.r.cur) - (b.b.to - b.r.cur));
+  }
+  /** The best next step for the scores in use, worked out after the page has drawn (it re-judges every 系 5 × 6 times). */
+  function bestStepLater(fn) {
+    const c = cur();
+    if (!hasScores(c.S)) { fn(null); return; }
+    clearTimeout(bestStepLater.t);
+    bestStepLater.t = setTimeout(() => {
+      const scope = scopeDepts();
+      if (!scope.length) { fn(null); return; }
+      const taken = k => L.val(c.S, k) != null;
+      const r = bestSteps(boostData(scope).rows.filter(x => taken(x.k)))[0];
+      fn(r ? { k: r.r.k, cur: r.r.cur, to: r.b.to, up: r.b.up } : null);
+    }, 40);
+  }
+  const EXAM_SUBJ = { 國: '國綜', 英: '英文', 數A: '數學A', 數B: '數學B', 社: '社會', 自: '自然' };
+  function countdownHTML() {
+    const today = todayISO();
+    const next = TIMELINE.filter(([, d]) => d >= today).slice(0, 3);
+    const exam = TIMELINE.find(x => x[2].startsWith('學測（'));
+    const n = daysUntil(exam[1]);
+    const [big, what] = n > 0 ? [n, '距離學測'] : next.length ? [daysUntil(next[0][1]), next[0][2]] : [null, ''];
+    const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+    return `<button type="button" class="h-count" data-tab="guide" aria-label="${big != null ? `${what}還有 ${big} 天，看時程` : '看時程'}">
+      <span class="hc-l"><small>${esc(what || '116 申請入學')}</small>${big != null ? `<b class="num">${big}</b><i>天</i>` : '<b>已結束</b>'}</span>
+      <span class="hc-r">${next.map(([, d, t]) => `<span><b class="num">${md(d)}</b>${esc(t.replace(/（.*）/, ''))}</span>`).join('')}</span></button>`;
+  }
+  function renderHome() {
+    const el = $('#home');
+    if (ui.obOn) { renderOnboard(el); return; }
+    const c = cur(), has = hasScores(c.S);
+    let sum;
+    if (has) {
+      const base = exploreBase(), n = {};
+      base.forEach(d => { const t = xTier(d); n[t] = (n[t] || 0) + 1; });
+      const good = (n.穩 || 0) + (n.適中 || 0);
+      const P = U ? st.f.path : 'app';
+      sum = `<section class="h-sum"><div class="hs-h"><span class="eyebrow">你的落點</span><span class="muted">${P === 'both' ? '申請＋分發' : P === 'app' ? '只看申請' : '只看分發'}${scopeLabel() ? '・' + esc(scopeLabel()) : ''}</span></div>
+        <p class="hs-big"><b class="num"><mark>${fmtN(good)}</mark></b><span>個校系穩過或應該過<small>共 ${fmtN(base.length)} 個</small></span></p>
+        ${tierBarHTML(n, base.length, { small: true, label: '落點分布' })}
+        <div class="hs-lg">${TIERS.filter(t => n[t]).map(t => `<button type="button" class="lg ${TC[t]}" data-act="tierOnly" data-tiers="${t}">${sigHTML(t)}${TL[t]}<b class="num">${fmtN(n[t])}</b></button>`).join('')}</div>
+        <div class="hs-act"><button class="btn primary" type="button" data-act="tierOnly" data-tiers="穩,適中">${icon('search', 'sm')}看 ${fmtN(good)} 個有機會的系</button></div></section>`;
+    } else {
+      sum = `<section class="h-sum empty"><span class="eyebrow">你的落點</span><h2>先輸入成績，看哪些系有機會</h2><p class="sub">學測級分、模考或目標分數都可以。</p><div class="hs-act"><button class="btn primary" type="button" data-act="obStart">${icon('edit', 'sm')}開始：輸入成績</button><button class="btn" type="button" data-tab="explore">先逛校系</button></div></section>`;
+    }
+    const P = planDepts(), favN = st.fav.length, wrong = ((st.ex || {}).wrong || []).length;
+    const steps = [];
+    steps.push({ id: 'boost' });
+    if (P.length < 6) steps.push({ ic: `${P.length}/6`, cls: 't2', t: P.length ? `志願排了 ${P.length} 個，還能排 ${6 - P.length} 個` : '志願還空著', s: favN ? `從 ${favN} 個收藏挑 →` : '到找校系按 ☆ 收藏想考慮的系 →', go: favN ? 'data-act="planTab" data-pt="fav" data-tab2="plan"' : 'data-tab="explore"' });
+    if (P.length || favN) {
+      const have = st.have.length;
+      steps.push({ ic: `${have}`, cls: 't3', t: have ? `學習歷程勾了 ${have} 項` : '學習歷程還沒勾', s: '看志願還缺什麼 →', go: 'data-act="planTab" data-pt="prep" data-tab2="plan"' });
+    }
+    if (!st.hol.length && !st.quiz.some(x => x)) steps.push({ ic: '?', cls: 't6', t: '不確定讀什麼？', s: '做 5 分鐘興趣測驗 →', go: 'data-act="quizOpen"' });
+    if (wrong) steps.push({ ic: String(wrong), cls: 't4', t: `錯題本有 ${wrong} 題`, s: '再練一次 →', go: 'data-tab="exam"' });
+    const card = x => x.id === 'boost' ? `<div id="hBoost">${has ? '<div class="nx skel" aria-hidden="true"></div>' : ''}</div>`
+      : `<button type="button" class="nx" ${x.go}><span class="nx-ic ${x.cls}">${esc(x.ic)}</span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></button>`;
+    const plan = P.length ? `<section class="h-plan"><div class="hp-h"><h2>我的志願</h2><button class="textbtn" type="button" data-tab="plan">全部 ${icon('chevR', 'sm')}</button></div><ol>${P.map((d, i) => `<li><button type="button" data-open="${d.c}"><span class="no num">${i + 1}</span><span class="nm-t"><small>${esc(schShort(d))}</small>${esc(d.n)}</span>${pillHTML(tierOf(d))}</button></li>`).join('')}</ol></section>` : '';
+    el.innerHTML = `<h1 class="sr">首頁</h1>${countdownHTML()}${sum}<section class="h-next"><h2>下一步</h2><div class="nxs">${steps.slice(0, 4).map(card).join('')}</div></section>${plan}
+      <section class="h-tools"><button type="button" class="tool" data-tab="exam">${icon('pencil')}<b>練考古題</b><small>111–115 學測、分科</small></button><button type="button" class="tool" data-tab="guide">${icon('cal')}<b>時程與規則</b><small>申請入學每一步</small></button><button type="button" class="tool" data-act="reportOpen">${icon('doc')}<b>完整報告</b><small>可以貼給 AI 或老師</small></button></section>`;
+    if (has) bestStepLater(x => {
+      const box = $('#hBoost');
+      if (!box || ui.tab !== 'home') return;
+      box.innerHTML = x ? `<button type="button" class="nx hot" data-act="xquick" data-subj="${EXAM_SUBJ[x.k]}"><span class="nx-ic hl num">+${x.to - x.cur}</span><b>${subj(x.k)}多 ${x.to - x.cur} 級分，${fmtN(x.up)} 個系變好</b><small>去練 ${EXAM_SUBJ[x.k]} 10 題 →</small></button>` : '';
+    });
+  }
+  /** 練習 opens with 怎麼進步's answer: the subject worth the most, and a button to practise it. */
+  function practiceTop() {
+    if (!hasScores(cur().S)) return `<section class="boostcard"><span class="eyebrow">最值得拚</span><p class="bc-t">輸入成績，就知道哪一科多考幾級分最有用</p><button class="btn hlbtn" type="button" data-act="obStart">${icon('edit', 'sm')}輸入成績</button></section>`;
+    bestStepLater(x => {
+      const box = $('#xBoost');
+      if (!box) return;
+      box.innerHTML = x ? `<span class="eyebrow">最值得拚</span><p class="bc-t">${subj(x.k)} ${x.cur} → ${x.to} 級分<small>${fmtN(x.up)} 個系的落點變好</small></p>
+        <div class="bc-act"><button class="btn hlbtn" type="button" data-act="xquick" data-subj="${EXAM_SUBJ[x.k]}">${icon('pencil', 'sm')}練 ${EXAM_SUBJ[x.k]} 10 題</button><button class="textbtn" type="button" data-tab="boost">各科進步分析 ${icon('chevR', 'sm')}</button></div>`
+        : `<span class="eyebrow">最值得拚</span><p class="bc-t">這些校系裡，多考 1–5 級分都不會改變落點</p><div class="bc-act"><button class="textbtn" type="button" data-tab="boost">各科進步分析 ${icon('chevR', 'sm')}</button></div>`;
+    });
+    return '<section class="boostcard" id="xBoost"><span class="eyebrow">最值得拚</span><p class="bc-t">計算中…</p></section>';
+  }
+  /** First visit: scores on an answer card, then 學群, then the result. Each step can be skipped. */
+  function renderOnboard(el) {
+    const n = ui.ob, dots = [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('');
+    const head = (t, sub) => `<div class="ob-top"><div class="ob-dots" aria-hidden="true">${dots}</div><span class="eyebrow">${n} / 3</span><button class="textbtn" type="button" data-act="obDone">略過</button></div><h1 class="ob-h">${t}</h1><p class="sub">${sub}</p>`;
+    let body;
+    if (n === 1) {
+      body = head('你的學測級分？', '模考、目標分數都可以，之後隨時能改。沒考的科目留空。') +
+        `<div class="ob-card sliders">${SCORE_KEYS.map(k => sliderHTML('slider', k, subj(k), L.val(st.scores, k) || 0, 15)).join('')}<div class="listen-row"><span class="srow-l" id="lab-listen">英聽</span>${listenHTML(st.scores.聽)}</div></div>
+        <p class="hint">有存模考成績？之後在「我的」新增模考，五標會自動帶入。</p>
+        <div class="ob-act"><button class="btn primary block" type="button" data-act="obNext">${hasScores(st.scores) ? '下一步：想讀什麼' : '先跳過成績'}</button></div>`;
+    } else if (n === 2) {
+      body = head('想讀哪些學群？', '可以選幾個，或都不選。之後在找校系隨時改。') +
+        `<div class="ob-card"><div class="chips">${GROUPS.map(g => chip(g, st.f.groups.includes(g), `data-group="${g}"`)).join('')}</div></div>
+        <button type="button" class="nx" data-act="quizOpen"><span class="nx-ic t6">?</span><b>還不確定？做興趣測驗</b><small>48 題，約 5 分鐘，不用上網 →</small></button>
+        <div class="ob-act"><button class="btn" type="button" data-act="obBack">上一步</button><button class="btn primary" type="button" data-act="obNext">下一步</button></div>`;
+    } else {
+      const has = hasScores(st.scores);
+      let res = '<p class="sub">輸入成績後就能看到每個系的落點。</p>';
+      if (has) {
+        const base = exploreBase(), c = {};
+        base.forEach(d => { const t = xTier(d); c[t] = (c[t] || 0) + 1; });
+        res = `<p class="hs-big"><b class="num"><mark>${fmtN((c.穩 || 0) + (c.適中 || 0))}</mark></b><span>個校系穩過或應該過<small>${st.f.groups.length ? esc(st.f.groups.join('、')) + '・' : ''}共 ${fmtN(base.length)} 個</small></span></p>${tierBarHTML(c, base.length, { small: true })}
+          <ul class="ob-legend">${TIERS.map(t => `<li>${pillHTML(t)}<span>${esc(TIER_SHORT[t])}</span></li>`).join('')}</ul>`;
+      }
+      body = head(has ? '這是你的落點' : '準備好了', '每個系都會標出這個標籤：一階過得了嗎（申請），和分發的機會。') +
+        `<div class="ob-card">${res}</div><div class="ob-act"><button class="btn" type="button" data-act="obBack">上一步</button><button class="btn primary" type="button" data-act="obDone">開始使用</button></div>`;
+    }
+    keepFocus(el, () => { el.innerHTML = `<div class="ob">${body}</div>`; });
+  }
+
   // ------------------------------------------------------------------ guide
   const TIMELINE = [
     ['準備期', '2026-11-03', '簡章與校系分則公告'],
@@ -2490,7 +2611,7 @@ loadAppData().then(D => {
       const [y, m, dd] = dte.split('-').map(Number);
       return pre + `<li class="${past ? 'past' : ''}${next ? ' next' : ''}"><span class="d"><small>${y}<i>/</i></small>${m}/${dd}</span><span class="dc"></span><span class="t">${esc(txt)}${next ? `<span class="soon">${n === 0 ? '今天' : `還有 ${n} 天`}</span>` : ''}</span></li>`;
     }).join('');
-    $('#guide').innerHTML = `<header class="page-h"><div><h1 class="hi">${icon('guide')}<span>時程與規則</span></h1><p>116 個人申請日程與規則（116 學生手冊、招生簡章）。</p></div></header>
+    $('#guide').innerHTML = `<button class="backlink" type="button" data-tab="scores">${icon('back', 'sm')}我的</button><header class="page-h"><div><h1>時程與規則</h1><p>116 個人申請日程與規則（116 學生手冊、招生簡章）。</p></div></header>
       <section class="count-hero">${hero}</section>
       <section class="sec">${hIcon('cal', '116 個人申請時程')}<ol class="tl">${tl}</ol></section>
       <section class="sec">${hIcon('shield', '一定要知道的規則')}<ol class="rules">
@@ -2522,30 +2643,49 @@ loadAppData().then(D => {
   }
 
   // ------------------------------------------------------------------ navigation
-  const tabHash = t => (t === 'explore' ? location.pathname + location.search : '#' + t);
+  const tabHash = t => (t === 'home' ? location.pathname + location.search : '#' + t);
+  const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
   function renderNav() {
     $$('[data-plancount]').forEach(c => { c.textContent = st.plan.length ? `${st.plan.length}/6` : ''; });
-    $$('.tab, .bnav').forEach(b => { if (b.dataset.tab === ui.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-    $('#themeBtn').innerHTML = icon(dark ? 'sun' : 'moon');
+    const at = PARENT[ui.tab] || ui.tab;
+    $$('.tab, .bnav').forEach(b => { if (b.dataset.tab === at) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('#themeBtn').innerHTML = icon(isDark() ? 'sun' : 'moon');
+    renderPill();
+  }
+  /** The scores every 落點 uses, always in the header: tap to switch between 學測級分 and saved 模考. */
+  function renderPill() {
+    const c = cur(), has = hasScores(c.S), b = $('#scorePill');
+    const ks = SCORE_KEYS.filter(k => L.val(c.thS, k) != null);
+    const txt = ks.map(k => `${ABBR[k]}${L.val(c.thS, k)}`).join(' ');
+    b.innerHTML = has ? `${c.mock ? `<small>${esc(mShort(c.mock))}</small>` : ''}<span class="num">${esc(txt)}</span>${icon('chevD', 'sm')}` : `${icon('edit', 'sm')}<span>輸入成績</span>`;
+    b.classList.toggle('noscore', !has);
+    b.setAttribute('aria-label', has ? `看落點用「${c.name}」：${txt}。按一下換成績` : '輸入成績');
+  }
+  function renderCtxSheet() {
+    const c = cur();
+    const note = c.mock ? '檢定比這次模考的五標；篩選把模考級分照排名換算成學測級分（≈）再比 115 門檻。' : hasScores(c.S) ? `檢定用${stdName()}。` : '';
+    $('#ctxBody').innerHTML = `<p class="sub">找校系、志願、練習都用這份成績看落點。按一份就換。</p>${sourceCardsHTML()}${note ? `<p class="hint">${esc(note)}</p>` : ''}
+      <div class="ctx-foot"><button class="btn primary block" type="button" data-act="ctxEdit">${icon('edit', 'sm')}編輯成績、模考和分科</button></div>`;
   }
   function render() {
     setQ(st.f.q);
     ensureEval();
     ensureUac();
     renderNav();
-    if (ui.tab === 'explore') renderExplore();
+    if (ui.tab === 'home') renderHome();
+    else if (ui.tab === 'explore') renderExplore();
     else if (ui.tab === 'plan') renderPlan();
     else if (ui.tab === 'boost') renderBoost();
     else if (ui.tab === 'exam') EX.draw();
     else if (ui.tab === 'scores') renderScores();
     else renderGuide();
+    if ($('#ctxSheet').open) renderCtxSheet();
     // the filter sheet can be opened from 我的成績 and 怎麼進步 too
     if (ui.sheet && ui.tab !== 'explore') { renderFilterPanel(); $('#sheetDone').textContent = '完成'; }
     save();
   }
   function setTab(name, fromRoute) {
-    if (!TABS.includes(name)) name = 'explore';
+    if (!TABS.includes(name)) name = 'home';
     const changed = name !== ui.tab;
     if (changed && ui.tab === 'scores' && ui.mf && !ui.mf.id) ui.mf = null; // an unsaved new 模考 form does not follow you around
     if (changed && ui.tab === 'exam') EX.leave();
@@ -2566,7 +2706,7 @@ loadAppData().then(D => {
     const m = /^#d=(\d{6})$/.exec(location.hash);
     if (m && BY_CODE[m[1]]) { if (!$('#detail').open || detailCode !== m[1]) openDetail(m[1], true); return; }
     if ($('#detail').open) { detailPushed = false; $('#detail').close(); }
-    const t = HASH_TAB[location.hash] || 'explore';
+    const t = HASH_TAB[location.hash] || 'home';
     if (t !== ui.tab) setTab(t, true);
   }
   // ------------------------------------------------------------------ filter sheet (phones and tablets)
@@ -2580,6 +2720,49 @@ loadAppData().then(D => {
   function onSheetClosed() {
     ui.sheet = false;
     $('#rail').appendChild($('#filterPanel'));
+  }
+
+  // ------------------------------------------------------------------ 志願: drag a number to reorder (the arrows stay for keyboard)
+  function bindDrag() {
+    let d = null;
+    document.addEventListener('pointerdown', ev => {
+      const h = ev.target.closest('[data-drag]');
+      if (!h || ev.button > 0) return;
+      const li = h.closest('li'), items = [...li.parentNode.querySelectorAll('li[data-code]')];
+      const rects = items.map(x => x.getBoundingClientRect());
+      const from = items.indexOf(li);
+      d = { li, items, rects, from, to: from, y0: ev.clientY, step: rects.length > 1 ? rects[1].top - rects[0].top : rects[0].height };
+      try { h.setPointerCapture(ev.pointerId); } catch (e) { /* capture is a nicety */ }
+      li.classList.add('dragging');
+      ev.preventDefault();
+    });
+    document.addEventListener('pointermove', ev => {
+      if (!d) return;
+      const dy = ev.clientY - d.y0, mid = d.rects[d.from].top + d.rects[d.from].height / 2 + dy;
+      let to = d.rects.findIndex(r => mid < r.top + r.height / 2);
+      if (to < 0) to = d.items.length - 1;
+      d.li.style.transform = `translateY(${dy}px)`;
+      d.items.forEach((x, i) => {
+        if (x === d.li) return;
+        const sh = d.from < to && i > d.from && i <= to ? -d.step : d.from > to && i >= to && i < d.from ? d.step : 0;
+        x.style.transform = sh ? `translateY(${sh}px)` : '';
+      });
+      if (to !== d.to && navigator.vibrate) navigator.vibrate(5);
+      d.to = to;
+    });
+    const end = () => {
+      if (!d) return;
+      const { from, to, items } = d;
+      d = null;
+      items.forEach(x => { x.style.transform = ''; x.classList.remove('dragging'); });
+      if (to === from) return;
+      const [c] = st.plan.splice(from, 1);
+      st.plan.splice(to, 0, c);
+      render();
+      toast(`移到第 ${to + 1} 志願`);
+    };
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
   }
 
   // ------------------------------------------------------------------ slider input (pointer, touch and keyboard)
@@ -2654,7 +2837,28 @@ loadAppData().then(D => {
 
   // ------------------------------------------------------------------ events
   const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+  function setTheme(t) {
+    st.theme = t;
+    if (t) document.documentElement.dataset.theme = t; else document.documentElement.removeAttribute('data-theme');
+    render();
+  }
   const ACTIONS = {
+    ctxOpen: () => {
+      if (!hasScores(cur().S) && !st.mocks.length) { setTab('scores'); return; }
+      renderCtxSheet();
+      const d = $('#ctxSheet');
+      if (!d.open) d.showModal();
+    },
+    ctxClose: () => $('#ctxSheet').close(),
+    ctxEdit: () => { $('#ctxSheet').close(); if (ui.tab === 'scores') window.scrollTo({ top: 0, behavior: 'smooth' }); else setTab('scores'); },
+    theme: b => setTheme(b.dataset.theme === 'auto' ? '' : b.dataset.theme),
+    planTab: b => { ui.planTab = b.dataset.pt; if (b.dataset.tab2 && ui.tab !== b.dataset.tab2) setTab(b.dataset.tab2); else renderPlan(); },
+    obNext: () => { ui.ob = Math.min(3, ui.ob + 1); renderHome(); window.scrollTo(0, 0); },
+    obBack: () => { ui.ob = Math.max(1, ui.ob - 1); renderHome(); window.scrollTo(0, 0); },
+    obDone: () => { st.ob = 1; ui.ob = 1; ui.obOn = false; render(); window.scrollTo(0, 0); },
+    obStart: () => { ui.ob = 1; ui.obOn = true; if (ui.tab === 'home') render(); else setTab('home'); window.scrollTo(0, 0); },
+    tierOnly: b => { st.f.tiers = b.dataset.tiers.split(','); ui.shown = PAGE; setTab('explore'); },
+    xquick: b => { setTab('exam'); EX.quickStart(b.dataset.subj); },
     showCats: () => {
       ui.catsOpen = true;
       if (getComputedStyle($('#filterPanel')).display === 'none' || $('#filterPanel').parentElement !== $('#rail')) { openSheet(); }
@@ -2677,7 +2881,7 @@ loadAppData().then(D => {
     quizApply: () => { const r = quizResult(st.quiz); if (!r) return; st.hol = r.code.slice(); $('#quiz').close(); render(); toast(`用 ${r.code.join('')} 排學群`); requestAnimationFrame(() => { const el = $('#strengthSec'); if (el) el.scrollIntoView({ block: 'start' }); }); },
     gxAll: () => { ui.gxAll = !ui.gxAll; render(); },
     showUntaken: () => { st.f.untaken = true; render(); },
-    mfNew: () => { ui.mf = newMockDraft(); if (ui.tab !== 'scores') setTab('scores'); else render(); requestAnimationFrame(() => { const f = $('#mockForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); },
+    mfNew: () => { if ($('#ctxSheet').open) $('#ctxSheet').close(); ui.mf = newMockDraft(); if (ui.tab !== 'scores') setTab('scores'); else render(); requestAnimationFrame(() => { const f = $('#mockForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); },
     mfCancel: () => { ui.mf = null; render(); },
     mfSave: () => saveMockForm(),
     mfStdToggle: () => { ui.mf.stdOpen = !ui.mf.stdOpen; render(); },
@@ -2735,7 +2939,7 @@ loadAppData().then(D => {
       const b = ev.target.closest('button, a, [data-open]');
       if (!b || b.closest('.track')) return;
       const ds = b.dataset, f = st.f;
-      if (ds.tab) { ev.preventDefault(); if ($('#detail').open) $('#detail').close(); if (ds.tab === ui.tab) window.scrollTo({ top: 0, behavior: 'smooth' }); else setTab(ds.tab); return; }
+      if (ds.tab) { ev.preventDefault(); if ($('#detail').open) $('#detail').close(); if ($('#ctxSheet').open) $('#ctxSheet').close(); if (ds.tab === ui.tab) window.scrollTo({ top: 0, behavior: 'smooth' }); else setTab(ds.tab); return; }
       if (ds.fav) { ev.stopPropagation(); toggleFav(ds.fav); return; }
       if (ds.plan) { ev.stopPropagation(); togglePlan(ds.plan); return; }
       if (ds.tier) { toggle(f.tiers, ds.tier); ui.shown = PAGE; render(); return; }
@@ -2830,11 +3034,7 @@ loadAppData().then(D => {
       if (b.id === 'openFilters') { openSheet(); return; }
       if (b.id === 'clearQ') { ACTIONS.clearQ(); $('#q').focus(); return; }
       if (b.id === 'themeBtn') {
-        const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-        st.theme = dark ? 'light' : 'dark';
-        document.documentElement.dataset.theme = st.theme;
-        renderNav();
-        save();
+        setTheme(isDark() ? 'light' : 'dark');
       }
     });
     document.addEventListener('change', ev => {
@@ -2941,6 +3141,7 @@ loadAppData().then(D => {
       }, { rootMargin: '600px 0px' }).observe($('#more'));
     }
     bindSliders();
+    bindDrag();
   }
 
   // ------------------------------------------------------------------ no orphans
@@ -2971,14 +3172,16 @@ loadAppData().then(D => {
   new MutationObserver(() => { if (glueQueued) return; glueQueued = true; requestAnimationFrame(() => { glueQueued = false; glue(document.body); }); }).observe(document.body, { childList: true, subtree: true });
 
   // ------------------------------------------------------------------ init
-  const EX = window.ExamUI({ $, esc, icon, hIcon, toast, copyText, save, getState: () => st });
-  $('#tabs').innerHTML = NAV.map(([k, l, , ic]) => `<button class="tab" type="button" data-tab="${k}">${icon(ic)}${l}${k === 'plan' ? '<span class="count" data-plancount></span>' : ''}</button>`).join('');
+  const EX = window.ExamUI({ $, esc, icon, hIcon, toast, copyText, save, getState: () => st, homeTop: practiceTop });
+  $('#tabs').innerHTML = NAV.map(([k, l, , ic]) => `<button class="tab" type="button" data-tab="${k}">${icon(ic)}<span>${l}</span>${k === 'plan' ? '<span class="count" data-plancount></span>' : ''}</button>`).join('');
   $('#bottomnav').innerHTML = NAV.map(([k, , s, ic]) => `<button class="bnav" type="button" data-tab="${k}">${icon(ic)}<span>${s}</span>${k === 'plan' ? '<span class="count" data-plancount></span>' : ''}</button>`).join('');
   if (st.theme) document.documentElement.dataset.theme = st.theme;
   $('#q').value = st.f.q;
   renderCountdown();
   bind();
-  const startTab = HASH_TAB[location.hash] || 'explore';
+  // first visit (nothing saved yet): 首頁 starts with the three steps
+  ui.obOn = !st.ob && !hasScores(st.scores) && !st.mocks.length;
+  const startTab = HASH_TAB[location.hash] || 'home';
   ui.tab = '';
   setTab(startTab, true);
   route();
