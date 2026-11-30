@@ -236,7 +236,7 @@
     const cuts = r ? (r.cut || []).map((c, i) => ({ i, raw: c.raw, parts: c.s, v: c.v, apcs: !!c.apcs, m: c.s ? mult115(r, c.s) : null, k: c.s ? setKey(c.s) : null })) : [];
     const open = r ? openStages115(r, cuts.filter(c => c.k).map(c => c.k)) : [];
     // People let through a stage = 倍率 × 招生名額. Quotas compare only for the same 系 (not a sibling group's data).
-    const qk = r && !r.via && d.q && r.q ? d.q / r.q : null;
+    const qk = r && (!r.via || r.ren) && d.q && r.q ? d.q / r.q : null;
     const used = new Set();
     const stages = plan.map((p, i) => {
       const k = setKey(p.parts);
@@ -585,7 +585,7 @@
     const capReasons = [];
     const changes = r.cut.length && tier !== '無資料' ? screenChanges(cmp) : [];
     if (changes.length) capReasons.push('116 篩選跟 115 不同：' + changes.join('；'));
-    if (r.via) capReasons.push('用的是' + (r.via.startsWith('同系') ? r.via : '相近系組') + '的資料');
+    if (r.via) capReasons.push('用的是' + (r.via.startsWith('同系') || r.ren ? r.via.replace(/（.*）$/, '') : '相近系組') + '的資料');
     const e115 = expected115(r);
     if (e115 && d.ei && d.ei < e115 * 0.85) capReasons.push(`預計甄試人數變少（115 約 ${e115} → 116 ${d.ei}）`);
     if (res.thRisk) capReasons.push('檢定邊緣');

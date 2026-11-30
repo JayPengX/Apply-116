@@ -175,7 +175,7 @@ test('every 116 stage borrows a 115 cut only for exactly the same subjects, each
   }
   // 2,661 stages screen like 115, 354 changed only the 倍率, 388 use subjects 115 never screened together (or screened
   // nobody with, at a 116 size that is now smaller), 23 screened nobody in 115 and let through at least as many in 116
-  assert.deepEqual(kinds, { same: 2661, mult: 354, none: 384, open: 27 });
+  assert.deepEqual(kinds, { same: 2684, mult: 359, none: 356, open: 27 });
 });
 
 test('no tier is ever decided by a subject the 116 screening does not use', () => {

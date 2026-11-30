@@ -446,7 +446,7 @@ loadAppData().then(D => {
   }
   const mdOf = s => { const m = /116\.(\d+)\.(\d+)/.exec(s || ''); return m ? String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0') : null; };
   const rocDate = s => { const md = mdOf(s); return md ? L.fmtDay(md) : (s && s !== '--' ? s : '—'); };
-  const rocText = s => String(s || '—').replace(/116\.(\d+)\.(\d+)/g, '$1/$2');
+  const rocText = s => String(s || '—').replace(/116\.(\d+)\.(\d+)/g, '$1/$2').replace(/116年0?(\d+)月0?(\d+)日\s*/g, '$1/$2 ').replace(/起至/g, '起至 ').trim();
   function consecutive(days) {
     for (let i = 1; i < days.length; i++) {
       const a = new Date(2027, +days[i - 1].slice(0, 2) - 1, +days[i - 1].slice(3));
@@ -1260,7 +1260,7 @@ loadAppData().then(D => {
       else if (/這一關沒算進去/.test(w)) out.push('有一關 115 沒資料');
       else for (const part of w.split('；')) {
         if (/^116 篩選跟 115 不同|篩選順序|拿掉了/.test(part)) out.push('116 篩選有變');
-        else if (/的資料$/.test(part)) out.push(/同系/.test(part) ? '用同系資料' : '用相近系組資料');
+        else if (/的資料$/.test(part)) out.push(/更名前/.test(part) ? '116 更名，用舊系名資料' : /同系/.test(part) ? '用同系資料' : '用相近系組資料');
         else if (/人數變少/.test(part)) out.push('甄試人數變少');
         else if (/檢定邊緣/.test(part)) out.push('檢定邊緣');
       }
@@ -1517,6 +1517,9 @@ loadAppData().then(D => {
     const et = entranceText(d.r115);
     if (et) h += `<section class="d-sec">${hIcon('history', '115 錄取後統一分發', 'h3', '<small>參考</small>')}<p style="font-size:14.5px">${esc(et)}。</p><p class="hint" style="margin-top:6px">遞補越深，代表越多錄取的人最後選了別的系，備取比較有機會。</p></section>`;
     h += uacTwinHTML(d);
+    const S = SCHOOL[d.sid];
+    if (S.limT || S.pay) h += `<section class="d-sec">${hIcon('shield', '學校規定', 'h3', `<small>${esc(S.n)} 共通說明事項</small>`)}<div class="kv">${S.lim ? `<span>可報系數</span><span><b>最多 ${S.lim} 個</b>（同校）</span>` : S.limT ? `<span>可報系數</span><span>${esc(S.limT)}</span>` : ''}${S.pay ? `<span>二階報名繳費</span><span>${esc(rocText(S.pay))}<br><small class="muted">通過一階後到學校網站報名繳費，沒繳不能參加甄試</small></span>` : ''}${S.up ? `<span>審查資料上傳</span><span>${esc(rocText(S.up))}</span>` : ''}</div>
+      ${S.imp ? `<details class="fold"><summary>${icon('chevR', 'sm')}重要事項說明</summary><div class="long">${esc(S.imp)}</div></details>` : ''}</section>`;
     const ex = Object.entries(d.extra || {}).map(([k, v]) => ({ indigenous_extra: '原住民外加', offshore_extra: '離島外加', vision_extra: '願景計畫外加' }[k] + ' ' + v));
     h += `<section class="d-sec">${hIcon('info', '備註', 'h3')}<div class="long">${esc(d.notes || '—')}</div>
       <p class="src">${[...ex, d.vul ? '列在甄選會「116 訂有扶助弱勢招生措施校系一覽表」' : '', '學群：' + d.g.join('、')].filter(Boolean).map(esc).join(' · ')}<br>資料：甄選會 116 校系分則（${esc(D.fetched116)} 擷取）。以官方網站最新公告為準。</p></section>`;
@@ -1574,6 +1577,8 @@ loadAppData().then(D => {
     if (i >= 0) { st.plan.splice(i, 1); toast('已移出志願'); }
     else {
       if (st.plan.length >= 6) { toast('已經有 6 個志願了，先移出一個'); return; }
+      const s = SCHOOL[BY_CODE[code].sid], same = st.plan.filter(c => BY_CODE[c].sid === BY_CODE[code].sid).length;
+      if (s.lim && same >= s.lim) { toast(`${s.n.replace(/^國立/, '')}最多只能報 ${s.lim} 個系，先移出一個`); return; }
       st.plan.push(code);
       if (!st.fav.includes(code)) st.fav.push(code);
       toast(`已排入第 ${st.plan.length} 志願`);
@@ -1622,6 +1627,15 @@ loadAppData().then(D => {
     P.forEach(d => { const k = d.sid + '|' + baseName(d.n); (byDept[k] = byDept[k] || []).push(d); });
     const pick = Object.values(byDept).filter(a => a.length > 1 && a.some(d => ONE_OF.test((d.notes || '') + (d.rn || ''))));
     if (pick.length) ck('bad', '同一系的組「限擇一組報名」', `<p>只能報其中一組，違反會被取消該校所有申請：</p><ul>${pick.map(a => `<li>${a.map(d => `${esc(schShort(d))} ${nameHTML(d.n)}`).join('、')}</li>`).join('')}</ul>`);
+    // 簡章 五(二)：each school may cap how many of its 系 one student applies to; going over cancels them all
+    const perSchool = {};
+    P.forEach(d => { (perSchool[d.sid] = perSchool[d.sid] || []).push(d); });
+    const over = Object.entries(perSchool).filter(([sid, ds]) => SCHOOL[sid].lim && ds.length > SCHOOL[sid].lim);
+    if (over.length) ck('bad', over.map(([sid]) => `${SCHOOL[sid].n.replace(/^國立/, '')}最多報 ${SCHOOL[sid].lim} 個系`).join('、'), `<p>超過學校的上限，會被取消該校所有申請：</p><ul>${over.map(([sid, ds]) => `<li>${esc(SCHOOL[sid].n)}：排了 ${ds.length} 個，上限 ${SCHOOL[sid].lim} 個</li>`).join('')}</ul>`);
+    else if (Object.keys(perSchool).some(sid => SCHOOL[sid].lim)) ck('ok', '沒有超過各校可報的系數', Object.entries(perSchool).filter(([sid, ds]) => ds.length > 1 && SCHOOL[sid].lim).map(([sid, ds]) => `${esc(SCHOOL[sid].n.replace(/^國立/, ''))} ${ds.length}／${SCHOOL[sid].lim}`).join('、'));
+    // 第二階段 報名繳費 is done on each school's own site, and some close weeks before the 審查資料 deadline
+    const pays = Object.keys(perSchool).filter(sid => SCHOOL[sid].payEnd).sort((a, b) => (SCHOOL[a].payEnd < SCHOOL[b].payEnd ? -1 : 1));
+    if (pays.length) ck('info', `二階報名繳費最早 ${L.fmtDay(SCHOOL[pays[0]].payEnd)} 截止（${esc(SCHOOL[pays[0]].n.replace(/^國立/, ''))}）`, `通過一階後要到各校網站報名繳費，沒繳就不能參加甄試：<ul>${pays.map(sid => `<li>${esc(SCHOOL[sid].n.replace(/^國立/, ''))}：${esc(rocText(SCHOOL[sid].pay))}</li>`).join('')}</ul>`);
     const fee2 = P.reduce((a, d) => a + (d.fee || 0), 0);
     ck('info', `費用約 ${fmtN(P.length * 100 + fee2)} 元`, `報名費 ${P.length * 100} 元（低收入戶免繳、中低收入戶每系 40 元），甄試費全部約 ${fmtN(fee2)} 元。`);
     return out;
@@ -1635,6 +1649,7 @@ loadAppData().then(D => {
       d.idays.forEach(x => ev.push({ md: x, kind: '甄試', cls: 'iv', t: n }));
       if (rd) ev.push({ md: rd, kind: '放榜', cls: '', t: n });
     });
+    [...new Set(P.map(d => d.sid))].forEach(sid => { const s = SCHOOL[sid]; if (s.payEnd) ev.push({ md: s.payEnd, kind: '繳費', cls: '', t: s.n.replace(/^國立/, '') + '：二階報名繳費截止' }); });
     ev.push({ md: '03-30', kind: '甄選會', cls: 'sys', t: '一階篩選結果公布（9:00）' }, { md: '06-03', kind: '甄選會', cls: 'sys', t: '登記就讀志願序（6/3–6/4），正取、備取都要登記' }, { md: '06-10', kind: '甄選會', cls: 'sys', t: '統一分發結果' });
     const by = new Map();
     ev.sort((a, b) => (a.md < b.md ? -1 : a.md > b.md ? 1 : 0)).forEach(x => { if (!by.has(x.md)) by.set(x.md, []); by.get(x.md).push(x); });
@@ -1879,6 +1894,8 @@ loadAppData().then(D => {
       lines.push(`- 日期：資料截止 ${rocDate(d.dd)}；甄試 ${d.idays.length ? rocText(d.idate) : '不用到校'}；放榜 ${rocDate(d.rd)}${d.fee ? `；甄試費 ${d.fee} 元` : ''}`);
       const ub = U && has ? uBestOf(d) : null, ue = ub && UEV.get(ub.c);
       if (ue) lines.push(`- 同系走分發（${ub.n}）：**${TL[ue.tier]}**${ue.cut != null ? `，你約 ${ue.total.toFixed(0)}、115 最低 ${ue.cut.toFixed(0)}` : ''}`);
+      const S = SCHOOL[d.sid];
+      if (S.lim || S.pay) lines.push(`- 學校規定：${S.lim ? `同校最多報 ${S.lim} 個系` : ''}${S.lim && S.pay ? '；' : ''}${S.pay ? `二階報名繳費 ${rocText(S.pay)}` : ''}`);
       lines.push(`- 分則：${d.url}`);
       return lines.join('\n');
     };
@@ -1894,7 +1911,7 @@ loadAppData().then(D => {
     if (has) {
       // 怎麼進步
       const scope = scopeDepts(), { rows, blockers } = boostData(scope);
-      const best = rows.map(r => ({ r, b: r.cells.filter(Boolean).reduce((a, x) => (x.up > (a ? a.up : 0) ? x : a), null) })).filter(x => x.b && x.b.up > 0).sort((a, b) => b.b.up - a.b.up).slice(0, 4);
+      const best = bestSteps(rows).slice(0, 4);
       push('## 怎麼進步（申請一階，目前範圍）', '');
       if (best.length) push(...best.map(({ r, b }) => `- ${subj(r.k)} ${r.cur || '沒考'} → ${b.to} 級分：${b.up} 個系落點變好${b.unlock ? `（${b.unlock} 個從過不了變成可以報）` : ''}`));
       if (blockers.length) push(`- 擋住最多系的：${blockers.slice(0, 5).map(([w, n]) => `${w}（${n} 個）`).join('、')}`);
