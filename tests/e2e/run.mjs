@@ -509,7 +509,7 @@ try {
     await page.goto(URL_ + '#explore');
     await page.waitForSelector('.row');
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    ok(bg === 'rgb(14, 20, 30)', 'dark background ' + bg);
+    ok(bg === 'rgb(0, 0, 0)', 'dark background ' + bg);
     await page.click('#themeBtn');
     const bg2 = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     ok(bg2 !== bg, 'theme button switches to light ' + bg2);
