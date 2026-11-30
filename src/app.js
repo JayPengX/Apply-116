@@ -2674,7 +2674,8 @@ loadAppData().then(D => {
     const c = cur(), has = hasScores(c.S), b = $('#scorePill');
     const ks = SCORE_KEYS.filter(k => L.val(c.thS, k) != null);
     const txt = ks.map(k => `${ABBR[k]}${L.val(c.thS, k)}`).join(' ');
-    b.innerHTML = has ? `${c.mock ? `<small>${esc(mShort(c.mock))}</small>` : ''}<span class="num">${esc(txt)}</span>${icon('chevD', 'sm')}` : `${icon('edit', 'sm')}<span>輸入成績</span>`;
+    // one small answer-card tile per subject: the subject over its 級分
+    b.innerHTML = has ? `${c.mock ? `<small>${esc(mShort(c.mock))}</small>` : ''}${ks.map(k => `<span class="sc"><i>${ABBR[k]}</i><b class="num">${L.val(c.thS, k)}</b></span>`).join('')}` : `${icon('edit', 'sm')}<span>輸入成績</span>`;
     b.classList.toggle('noscore', !has);
     b.setAttribute('aria-label', has ? `看落點用「${c.name}」：${txt}。按一下換成績` : '輸入成績');
   }
