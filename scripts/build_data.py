@@ -28,6 +28,44 @@ MATCH_FIXES_REMOVE = {
     ("056", "中國音樂學系擦弦組"): "115 申請入學沒有「擦弦組」（舊比對誤配到「彈弦組」，是不同樂器組，已移除）",
 }
 
+# 116 系 renamed from a 115 系 (116 code → 115 name, and how we know). Only clean one-to-one renames: the new name
+# is in 116, the old one is gone, the 組 line up, and either ColleGo! (教育部 大學選才平台) states the rename or the
+# 116 校系分則 shows the same 系 under the new name. Their 落點 use the old name's 115 一階 results, capped at 應該過.
+_CG = "ColleGo! 學系介紹寫 116 學年度起更名"
+_SAME = "116 校系分則只有新名、沒有舊名，組別一一對應"
+RENAMES = {
+    "006422": ("資訊科學系", _CG), "006432": ("資訊科學系(跨領域組)", _CG),
+    "006442": ("資訊科學系(APCS組)", _CG), "006452": ("資訊科學系(資安組)", _CG),
+    "032282": ("資訊科學系", _CG),
+    "035142": ("資訊科學系", _CG), "035152": ("資訊科學系(APCS組)", _CG), "035162": ("資訊科學系(資安組)", _CG),
+    "030122": ("化工與材料工程學系(材料工程組)", _SAME), "030132": ("化工與材料工程學系(化學工程組)", _SAME),
+    "035112": ("應用物理暨化學系電子物理組", _SAME), "035122": ("應用物理暨化學系應用化學組", _SAME),
+    "041332": ("紫荊不分系學士學位學程", _SAME),
+    "058352": ("科技學院學士班", _SAME), "058362": ("科技學院學士班(資安組)", _SAME),
+    "110092": ("電影與創意媒體學系", _SAME),
+    "113032": ("企業管理學系", "116 校系分則備註寫自 2027 年更名，沿用企管系的校系代碼"),
+}
+_CUT_SUB = [("數學A", "數A"), ("數學B", "數B"), ("國文", "國"), ("英文", "英"), ("社會", "社"), ("自然", "自"),
+            ("數A", "數A"), ("數B", "數B"), ("國", "國"), ("英", "英"), ("社", "社"), ("自", "自")]
+
+
+def raw_cut(raw):
+    """'英文+數學B18' → {raw, subj: ['英','數B'], v: 18} (the 115 篩選結果's own wording)."""
+    m = re.fullmatch(r"\(?(.+?)\)?(\d+(?:\.\d+)?)", raw or "")
+    if not m:
+        return {"raw": raw, "subj": None, "v": None}
+    body, v = m.group(1).replace("+", "").replace("(", "").replace(")", ""), float(m.group(2))
+    v = int(v) if v.is_integer() else v
+    subs, i = [], 0
+    while i < len(body):
+        for a, b in _CUT_SUB:
+            if body.startswith(a, i):
+                subs.append(b); i += len(a); break
+        else:
+            return {"raw": raw, "subj": None, "v": v}
+    return {"raw": raw, "subj": subs, "v": v}
+
+
 # Subjects of a 115 組合 (summed) stage that screened nobody: the 115 篩選結果 lists combinations only through their
 # cuts, so a combination without a cut needs the official 115 校系分則. Checked on 2026-11-17 against
 # https://www.cac.edu.tw/apply115/system/ColQry_115xappLyfOrStu_Azd5gP29/html/115_<code>.htm
@@ -214,6 +252,7 @@ def main():
     names115 = collections.defaultdict(list)
     for code, e in entr.items():
         names115[code[:3]].append((code, e["name"]))
+    sieve115 = json.load(open(os.path.join(SRC, "sieve_115_verified.json")))["schools"]
 
     schools = {}
     out = []
@@ -250,6 +289,16 @@ def main():
         # ---- 115 reference
         ref = r["ref115_sieve"]
         why = r["ref115_why"]
+        if not ref and r["code"] in RENAMES:
+            old, how = RENAMES[r["code"]]
+            row = [x for x in sieve115.get(sid, []) if x["name"] == old]
+            if len(row) != 1:
+                raise SystemExit(f"rename {r['code']} {name}: 115 has {len(row)} rows named {old}")
+            x = row[0]
+            ref = {"code115": x["code"], "name": old, "gender": x.get("gender") or "無", "quota": x.get("quota"),
+                   "mult": x.get("mult") or {}, "cut": [raw_cut(c) for c in x.get("cuts") or []],
+                   "table": x.get("table"), "note": x.get("note") or "", "majors": None,
+                   "via": f"更名前的「{old}」（{how}）", "rename": True}
         if ref and (sid, name) in MATCH_FIXES_REMOVE:
             why = MATCH_FIXES_REMOVE[(sid, name)]
             fixes.append((r["code"], name, ref["name"]))
@@ -273,6 +322,8 @@ def main():
                 "gender": ref.get("gender"), "entr": entrance,
                 "note": ref.get("note") or "",
             }
+            if ref.get("rename"):
+                r115["ren"] = 1
             if ref["code115"] in COMBO115 and "組合" in ref["mult"]:
                 r115["combo"] = COMBO115[ref["code115"]]
         near = None
@@ -306,6 +357,19 @@ def main():
 
     school_list = [{"id": k, "n": v, "pub": bool(re.match(r"^(國立|臺北市立|高雄市立|市立)", v)), "city": CITY[k]}
                    for k, v in sorted(schools.items())]
+    # each school's 共通說明事項 (scripts/fetch_school_notes.py): its own limit on how many 系 you may apply to, the
+    # 第二階段 報名繳費 window and 審查資料 deadline, and its 重要事項說明
+    notes_f = os.path.join(OFF, "cac116_schools.json")
+    if os.path.exists(notes_f):
+        sn = json.load(open(notes_f))["schools"]
+        md = lambda s: (lambda m: f"{int(m[1]):02d}-{int(m[2]):02d}" if m else None)(re.search(r"(\d+)月(\d+)日[^至]*止", s or ""))
+        for s in school_list:
+            x = sn.get(s["id"])
+            if not x:
+                continue
+            sec = dict(x["sections"])
+            s.update({"lim": x["limit"], "limT": x["limitText"].lstrip("※"), "pay": x["pay"], "payEnd": md(x["pay"]),
+                      "up": x["upload"], "imp": sec.get("重要事項說明", "")})
     std = {y: v for y, v in stds.items() if int(y) >= 113}
     data = {
         "built": DATA_VERSION,
