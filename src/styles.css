@@ -1838,3 +1838,23 @@ mark{background:var(--mark-bg);color:var(--mark-fg);padding:0 .08em;border-radiu
 .bnav[aria-current="page"] span{font-weight:800}
 .bnav[aria-current="page"]::before{content:"";position:absolute;top:0;left:50%;width:22px;margin-left:-11px;height:3px;border-radius:0 0 3px 3px;background:var(--text)}
 .bnav .count{background:var(--text);color:var(--bg)}
+
+/* header: the scores as small tiles (subject over 級分) in one tray, no chevron */
+.spill{gap:3px;padding:3px;height:auto;min-height:42px;max-width:none;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);box-shadow:none}
+.spill .sc{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:32px;padding:3px 6px 2px;border-radius:10px;background:var(--surface);line-height:1.1;box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 60%,transparent)}
+.spill .sc i{font-style:normal;font-size:10px;font-weight:700;color:var(--text-3);letter-spacing:.02em}
+.spill .sc b{font-size:16px;font-weight:800;color:var(--text)}
+.spill small{align-self:stretch;display:grid;place-items:center;border-radius:10px;padding:0 7px;font-size:11px}
+.spill:hover{background:var(--surface-3)}
+.spill.noscore{min-height:38px;padding:0 14px;border-radius:999px}
+@media (max-width:719px){.spill{max-width:calc(100vw - 80px);height:auto}.spill .sc{min-width:30px;padding:3px 5px 2px}}
+/* 找校系: nothing scrolls sideways — 篩選 and the three paths share one row, sort sits by the result count */
+.qrow{overflow:visible;flex-wrap:nowrap;margin:0;padding:0}
+.qrow>#pathSeg{flex:1 1 auto;min-width:0}
+#pathSeg .segctl{display:flex;width:100%}
+#pathSeg .segctl button{flex:1 1 0;padding:4px 6px;min-width:0;white-space:nowrap}
+.legend{flex-wrap:wrap;overflow:visible;margin:10px 0 0;padding:0}
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:6px}
+.listhead .listbar{flex:1 1 auto;min-width:0;margin:0}
+.lb-sort{display:none}
+.sortbox select{min-height:34px;border-radius:999px;font-size:13px;padding-right:30px}

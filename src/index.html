@@ -43,7 +43,11 @@
             <button class="clearq" id="clearQ" type="button" aria-label="清除搜尋" hidden><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             <kbd aria-hidden="true">/</kbd>
           </label>
-          <div class="qrow" id="qrow"><button class="btn fbtn" id="openFilters" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>篩選<span class="count" id="filterCount"></span></button><span id="pathSeg"></span><label class="selectbox"><span class="sr">排序</span>
+          <div class="qrow" id="qrow"><button class="btn fbtn" id="openFilters" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>篩選<span class="count" id="filterCount"></span></button><span id="pathSeg"></span></div>
+        </div>
+        <div class="active" id="activeFilters" aria-label="目前的篩選"></div>
+        <div class="overview" id="overview" aria-live="polite"></div>
+        <div class="listhead"><div class="listbar" id="listbar"></div><label class="selectbox sortbox"><span class="sr">排序</span>
             <select id="sort">
               <option value="chance">落點：穩過在前</option>
               <option value="select">去年門檻：高 → 低</option>
@@ -56,10 +60,6 @@
             </select>
             <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </label></div>
-        </div>
-        <div class="active" id="activeFilters" aria-label="目前的篩選"></div>
-        <div class="overview" id="overview" aria-live="polite"></div>
-        <div class="listbar" id="listbar"></div>
         <ol class="list" id="list" aria-label="校系列表"></ol>
         <div class="loadmore" id="more"></div>
       </div>
