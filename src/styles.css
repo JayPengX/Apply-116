@@ -50,39 +50,39 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#0e141e; --surface:#162031; --surface-2:#1b2638; --surface-3:#253248; --line:#253248; --line-2:#3a4864;
-    --text:#e8eef7; --text-2:#aab6c8; --text-3:#8794aa;
-    --ink:#8fb0ff; --on-ink:#0e141e; --hl:#d7ea4a; --hl-ink:#13233b; --mark-bg:#d7ea4a; --mark-fg:#13233b; --card-red:#f07a8c;
-    --t1-ink:#5fd39a; --t2-ink:#8cb8f5; --t3-ink:#f2c062; --t4-ink:#f59a94; --t5-ink:#a9b3c2; --t6-ink:#b9a3f5; --on-ink-2:#4b5363; --seg-on:#323a48; --focus:#6ea0f2; --link:#8db4f5;
+    --bg:#000000; --surface:#141414; --surface-2:#1c1c1c; --surface-3:#272727; --line:#262626; --line-2:#3b3b3b;
+    --text:#f2f2f2; --text-2:#b8b8b8; --text-3:#8c8c8c;
+    --ink:#f2f2f2; --on-ink:#000000; --hl:#d7ea4a; --hl-ink:#13233b; --mark-bg:#d7ea4a; --mark-fg:#13233b; --card-red:#f07a8c;
+    --t1-ink:#5fd39a; --t2-ink:#8cb8f5; --t3-ink:#f2c062; --t4-ink:#f59a94; --t5-ink:#b0b0b0; --t6-ink:#b9a3f5; --on-ink-2:#5a5a5a; --seg-on:#333333; --focus:#6ea0f2; --link:#8db4f5;
     --ok:#5cc98a; --ok-bg:#15291e; --warn:#f0b65a; --warn-bg:#2e2412; --bad:#f08a82; --bad-bg:#331b1b; --info:#8db4f5; --info-bg:#172338;
     --t1:#2fa463; --t1-on:#0b0f14; --t1-bg:#14281c;
     --t2:#4f8ae8; --t2-on:#0b0f14; --t2-bg:#16233a;
     --t3:#efb03a; --t3-on:#0b0f14; --t3-bg:#2f2512;
     --t4:#e5534b; --t4-on:#0b0f14; --t4-bg:#331a19;
-    --t5:#6c7584; --t5-on:#ffffff; --t5-bg:#222831;
+    --t5:#6e6e6e; --t5-on:#ffffff; --t5-bg:#222222;
     --t6:#9c82f0; --t6-on:#0b0f14; --t6-bg:#241d3a;
     --heat:#2fa463; --scrim:rgba(0,0,0,.6);
-    --k-rev:#8e98aa; --k-exam:#465063;
-    --hero-bg:#1a2a48; --hero-fg:#e8eef7; --hero-line:#2a3a5c;
+    --k-rev:#9a9a9a; --k-exam:#4a4a4a;
+    --hero-bg:#1a1a1a; --hero-fg:#f2f2f2; --hero-line:#2a2a2a;
     --shadow-1:none; --shadow-2:0 18px 48px rgba(0,0,0,.55);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0e141e; --surface:#162031; --surface-2:#1b2638; --surface-3:#253248; --line:#253248; --line-2:#3a4864;
-  --text:#e8eef7; --text-2:#aab6c8; --text-3:#8794aa;
-  --ink:#8fb0ff; --on-ink:#0e141e; --hl:#d7ea4a; --hl-ink:#13233b; --mark-bg:#d7ea4a; --mark-fg:#13233b; --card-red:#f07a8c;
-  --t1-ink:#5fd39a; --t2-ink:#8cb8f5; --t3-ink:#f2c062; --t4-ink:#f59a94; --t5-ink:#a9b3c2; --t6-ink:#b9a3f5; --on-ink-2:#4b5363; --seg-on:#323a48; --focus:#6ea0f2; --link:#8db4f5;
+  --bg:#000000; --surface:#141414; --surface-2:#1c1c1c; --surface-3:#272727; --line:#262626; --line-2:#3b3b3b;
+  --text:#f2f2f2; --text-2:#b8b8b8; --text-3:#8c8c8c;
+  --ink:#f2f2f2; --on-ink:#000000; --hl:#d7ea4a; --hl-ink:#13233b; --mark-bg:#d7ea4a; --mark-fg:#13233b; --card-red:#f07a8c;
+  --t1-ink:#5fd39a; --t2-ink:#8cb8f5; --t3-ink:#f2c062; --t4-ink:#f59a94; --t5-ink:#b0b0b0; --t6-ink:#b9a3f5; --on-ink-2:#5a5a5a; --seg-on:#333333; --focus:#6ea0f2; --link:#8db4f5;
   --ok:#5cc98a; --ok-bg:#15291e; --warn:#f0b65a; --warn-bg:#2e2412; --bad:#f08a82; --bad-bg:#331b1b; --info:#8db4f5; --info-bg:#172338;
   --t1:#2fa463; --t1-on:#0b0f14; --t1-bg:#14281c;
   --t2:#4f8ae8; --t2-on:#0b0f14; --t2-bg:#16233a;
   --t3:#efb03a; --t3-on:#0b0f14; --t3-bg:#2f2512;
   --t4:#e5534b; --t4-on:#0b0f14; --t4-bg:#331a19;
-  --t5:#6c7584; --t5-on:#ffffff; --t5-bg:#222831;
+  --t5:#6e6e6e; --t5-on:#ffffff; --t5-bg:#222222;
   --t6:#9c82f0; --t6-on:#0b0f14; --t6-bg:#241d3a;
   --heat:#2fa463; --scrim:rgba(0,0,0,.6);
-  --k-rev:#8e98aa; --k-exam:#465063;
-  --hero-bg:#1a2a48; --hero-fg:#e8eef7; --hero-line:#2a3a5c;
+  --k-rev:#9a9a9a; --k-exam:#4a4a4a;
+  --hero-bg:#1a1a1a; --hero-fg:#f2f2f2; --hero-line:#2a2a2a;
   --shadow-1:none; --shadow-2:0 18px 48px rgba(0,0,0,.55);
   color-scheme:dark;
 }
@@ -1828,3 +1828,13 @@ mark{background:var(--mark-bg);color:var(--mark-fg);padding:0 .08em;border-radiu
   .nx,.tool,.row{transition:transform .15s,box-shadow .15s}
 }
 @keyframes viewIn{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* bottom tab bar: plain icons and labels; the current place is in full colour, bolder, with a short bar on top */
+.bottomnav{background:var(--surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.bnav{color:var(--text-3);gap:4px;padding:9px 0 8px}
+.bnav .i{width:24px;height:24px;stroke-width:1.8;transition:none}
+.bnav[aria-current="page"]{color:var(--text)}
+.bnav[aria-current="page"] .i{background:none;width:24px;padding:0;border-radius:0;stroke-width:2.3}
+.bnav[aria-current="page"] span{font-weight:800}
+.bnav[aria-current="page"]::before{content:"";position:absolute;top:0;left:50%;width:22px;margin-left:-11px;height:3px;border-radius:0 0 3px 3px;background:var(--text)}
+.bnav .count{background:var(--text);color:var(--bg)}
