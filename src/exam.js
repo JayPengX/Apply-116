@@ -18,6 +18,8 @@ window.ExamUI = function (ctx) {
     if (!Array.isArray(e.wrong)) e.wrong = [];
     if (!e.hist || typeof e.hist !== 'object') e.hist = {};
     if (typeof e.open !== 'boolean') e.open = false;
+    // per subject: [right, answered] over every quiz and mock exam
+    if (!e.acc || typeof e.acc !== 'object' || Array.isArray(e.acc)) e.acc = {};
     return e;
   }
   const sess = () => ex().s || null;
@@ -144,6 +146,7 @@ window.ExamUI = function (ctx) {
       const did = answered(s.a[k.join('#')]);
       if (did) nAns++;
       if (did && isRight(q, s.a[k.join('#')])) nRight++;
+      if (did && q.type !== 'open') { const x = e.acc[d.subj] || (e.acc[d.subj] = [0, 0]); x[1]++; if (isRight(q, s.a[k.join('#')])) x[0]++; }
       // practice counts only what you answered; a mock exam counts every question, as the real one does
       if (s.mode === 'practice' && !did) continue;
       const v = score(q, s.a[k.join('#')]);
@@ -183,26 +186,38 @@ window.ExamUI = function (ctx) {
     drawHome(root);
   }
 
+  const short = sj => (sj === '公民與社會' ? '公民' : sj);
   function drawHome(root) {
     const e = ex(), s = sess();
     const subs = [...new Set(INDEX.map(p => p.subj))].sort((a, b) => SUBJ_ORDER.indexOf(a) - SUBJ_ORDER.indexOf(b));
+    if (!subs.includes(ui.qs)) ui.qs = subs[0];
     const row = (kind, subj) => {
       const ps = INDEX.filter(p => p.kind === kind && p.subj === subj);
       if (!ps.length) return '';
-      return `<li class="xp-row"><b>${esc(subj === '公民與社會' ? '公民' : subj)}</b><span class="xp-ys">${ps.map(p => { const h = e.hist[p.id] && e.hist[p.id][0]; return `<button type="button" class="xp-y" data-xpaper="${p.id}">${p.y}${h ? `<small>${Math.round((h.g / (h.m || 1)) * 100)}%</small>` : ''}</button>`; }).join('')}</span></li>`;
+      return `<li class="xp-row"><b>${esc(short(subj))}</b><span class="xp-ys">${ps.map(p => { const h = e.hist[p.id] && e.hist[p.id][0]; return `<button type="button" class="xp-y" data-xpaper="${p.id}">${p.y}${h ? `<small>${Math.round((h.g / (h.m || 1)) * 100)}%</small>` : ''}</button>`; }).join('')}</span></li>`;
     };
     const kinds = ['gsat', 'ast'].map(k => {
       const rows = subs.map(sj => row(k, sj)).join('');
-      return rows ? `<section class="sec">${ctx.hIcon(k === 'gsat' ? 'doc' : 'book', `${KIND[k]}歷屆試題`)}<p class="sub">${k === 'gsat' ? '學科能力測驗' : '分科測驗'} 111–115 學年度（108 課綱）。按年份選模擬考或練習，下面的 % 是上次模擬考的得分率。</p><ul class="xp-list">${rows}</ul></section>` : '';
+      return rows ? `<section class="sec">${ctx.hIcon(k === 'gsat' ? 'doc' : 'book', `${KIND[k]}整份考卷`)}<p class="sub">${k === 'gsat' ? '學科能力測驗' : '分科測驗'} 111–115 學年度。按年份選模擬考（照正式時間計時）或練習；% 是上次模擬考的得分率。</p><ul class="xp-list">${rows}</ul></section>` : '';
     }).join('');
     const resume = s && !s.done ? `<section class="sec xr-card"><div><b>${esc(s.title)}</b><small>${s.mode === 'full' ? '模擬考' : '練習'}・第 ${s.i + 1}／${s.qs.length} 題${s.dur ? `・剩 ${fmtT(s.dur - elapsed(s))}` : ''}</small></div><div class="xr-act"><button class="btn primary sm" type="button" data-xact="resume">繼續</button><button class="btn sm" type="button" data-xact="quit">放棄</button></div></section>` : s && s.done ? `<section class="sec xr-card"><div><b>${esc(s.title)}</b><small>上次結果：${s.got}／${s.max} 分</small></div><div class="xr-act"><button class="btn sm" type="button" data-xact="result">看結果</button></div></section>` : '';
-    root.innerHTML = `<header class="page-h"><div><h1 class="hi">${icon('doc')}<span>考古題</span></h1><p>大考中心公布的學測、分科歷屆試題。練習模式每題對答案；模擬考照正式時間計時，交卷才看答案。</p></div></header>
+    // one tile per subject: how you do on it so far, and how many of its questions sit in 錯題本
+    const wrongBy = {};
+    e.wrong.forEach(k => { const p = INDEX.find(x => x.id === k.split('#')[0]); if (p) wrongBy[p.subj] = (wrongBy[p.subj] || 0) + 1; });
+    const tile = sj => {
+      const a = e.acc[sj], pct = a && a[1] ? Math.round((a[0] / a[1]) * 100) : null;
+      return `<button type="button" class="xt${ui.qs === sj ? ' on' : ''}" data-xsubj="${esc(sj)}" aria-pressed="${ui.qs === sj}"><b>${esc(short(sj))}</b><small>${pct == null ? '還沒練' : `答對 ${pct}%`}${wrongBy[sj] ? `・錯 ${wrongBy[sj]}` : ''}</small><span class="xt-bar ${pct == null ? '' : pct >= 70 ? 'hi' : pct >= 45 ? 'mid' : 'lo'}"><i style="width:${pct || 0}%"></i></span></button>`;
+    };
+    const gs = subs.filter(sj => INDEX.some(p => p.kind === 'gsat' && p.subj === sj)), as = subs.filter(sj => !gs.includes(sj));
+    root.innerHTML = `<header class="page-h"><div><h1>練習</h1><p>大考中心 111–115 學測、分科考古題：小測驗每題對答案，整份考卷可以計時模擬。</p></div></header>
+      ${ctx.homeTop ? ctx.homeTop() : ''}
       ${resume}
-      <section class="sec"><div class="xq-quick">${ctx.hIcon('boost', '小測驗')}<p class="sub">從同一科 111–115 年的選擇（填）題隨機出題，每題馬上對答案。</p>
-        <div class="xq-row"><span class="selectbox xq-subj"><select id="xqSubj" aria-label="科目">${subs.map(sj => `<option ${sj === (ui.qs || subs[0]) ? 'selected' : ''}>${esc(sj)}</option>`).join('')}</select>${icon('chevD', 'sm')}</span>
-        <div class="segctl" role="group" aria-label="題數">${[10, 20, 40].map(n => `<button type="button" data-xqn="${n}" aria-pressed="${(ui.qn || 10) === n}">${n} 題</button>`).join('')}</div></div>
-        ${catChips(ui.qs || subs[0])}
-        <button class="btn primary xq-go" type="button" data-xact="quick">${icon('boost', 'sm')}開始 ${esc(ui.qs || subs[0])}${ui.cat ? '・' + esc(ui.cat) : ''} ${ui.qn || 10} 題</button></div></section>
+      <section class="sec xq-panel" id="xqQuick">${ctx.hIcon('pencil', '小測驗')}<p class="sub">選一科，從 111–115 年的選擇（填）題隨機出題，每題馬上對答案。</p>
+        <p class="xt-lab">學測</p><div class="xtiles">${gs.map(tile).join('')}</div>
+        ${as.length ? `<p class="xt-lab">分科</p><div class="xtiles">${as.map(tile).join('')}</div>` : ''}
+        <div class="xq-set"><div class="segctl" role="group" aria-label="題數">${[10, 20, 40].map(n => `<button type="button" data-xqn="${n}" aria-pressed="${(ui.qn || 10) === n}">${n} 題</button>`).join('')}</div>
+        ${catChips(ui.qs)}</div>
+        <button class="btn primary xq-go" type="button" data-xact="quick">${icon('pencil', 'sm')}開始 ${esc(short(ui.qs))}${ui.cat ? '・' + esc(ui.cat) : ''} ${ui.qn || 10} 題</button></section>
       <section class="sec xq-more"><button class="xq-wrong" type="button" data-xact="wrong" ${e.wrong.length ? '' : 'disabled'}><span>${icon('reset', 'sm')}<b>錯題本</b><small>${e.wrong.length ? '答錯的題目自動收進來，答對就移出' : '答錯的題目會自動收進來'}</small></span><b class="num">${e.wrong.length}</b></button>
         <label class="fcheck"><input type="checkbox" id="xOpen" ${e.open ? 'checked' : ''}> 整份考卷包含非選擇題（作答後複製給 AI 批改）</label></section>
       ${kinds || '<p class="hint">考古題資料還沒有放上來。</p>'}
@@ -308,7 +323,7 @@ window.ExamUI = function (ctx) {
     root.innerHTML = `<header class="page-h"><div><h1 class="hi">${icon('check')}<span>${esc(s.title)}</span></h1><p>${s.mode === 'full' ? '模擬考' : '練習'}・用時 ${fmtT(elapsed(s))}${s.dur ? `（限時 ${Math.round(s.dur / 60)} 分）` : ''}</p></div></header>
       <section class="sec xres">${practice ? `<div class="xres-big"><b class="num">${s.nRight || 0}</b><span>／作答 ${s.nAns || 0} 題答對</span><small>${s.nAns ? Math.round(((s.nRight || 0) / s.nAns) * 100) + '%' : ''}</small></div><p class="sub">共 ${s.qs.length} 題${s.qs.length > (s.nAns || 0) ? `，${s.qs.length - (s.nAns || 0)} 題沒寫（不算分）` : ''}・作答的題目得 ${s.got}／${s.max} 分。</p>` : `<div class="xres-big"><b class="num">${s.got}</b><span>／${s.max} 分</span><small>${pct}%</small></div>`}
         <p class="sub">${nOpen ? `另有 ${nOpen} 題非選擇題${s.qs.some(k => { const [, q] = qOf(k); const a = s.a[k.join('#')]; return q && q.type === 'open' && a && a.ai != null; }) ? '，有填 AI 分數的已算進去' : '沒有算分'}。` : ''}答錯的題目會放進錯題本。這是原始分數，不是級分。</p>
-        <div class="mv-act"><button class="btn primary sm" type="button" data-xrev="0">${icon('search', 'sm')}逐題檢討</button><button class="btn sm" type="button" data-xact="wrong" ${ex().wrong.length ? '' : 'disabled'}>錯題本（${ex().wrong.length}）</button><button class="btn sm" type="button" data-xact="home">回考古題</button></div></section>
+        <div class="mv-act"><button class="btn primary sm" type="button" data-xrev="0">${icon('search', 'sm')}逐題檢討</button><button class="btn sm" type="button" data-xact="wrong" ${ex().wrong.length ? '' : 'disabled'}>錯題本（${ex().wrong.length}）</button><button class="btn sm" type="button" data-xact="home">回練習</button></div></section>
       <section class="sec"><div class="tablewrap"><table class="xrt"><thead><tr><th>題</th><th>題型</th><th>你的答案</th><th>正確答案</th><th>得分</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
@@ -360,6 +375,7 @@ ${text || '（還沒作答）'}
     const ds = b.dataset, s = sess();
     if (ds.xpaper) { ui.pick = ds.xpaper; pickMode(ds.xpaper); return true; }
     if (ds.xqn) { ui.qn = +ds.xqn; draw(); return true; }
+    if (ds.xsubj) { ui.qs = ds.xsubj; ui.cat = ''; draw(); return true; }
     if (ds.xcat != null) { ui.cat = ds.xcat; draw(); return true; }
     if (ds.xgo != null && s) { s.i = +ds.xgo; ui.grid = false; ui.cell = 0; save(); draw(); window.scrollTo(0, 0); return true; }
     if (ds.xrev != null && s) { s.i = +ds.xrev; ui.view = 'review'; draw(); window.scrollTo(0, 0); return true; }
@@ -389,7 +405,7 @@ ${text || '（還沒作答）'}
     }
     const act = ds.xact;
     if (!act) return false;
-    if (act === 'home') { if (s && !s.done && s.dur && ui.view === 'run') toast('模擬考還在計時，可以從考古題首頁「繼續」'); ui.view = 'home'; ui.grid = false; draw(); window.scrollTo(0, 0); return true; }
+    if (act === 'home') { if (s && !s.done && s.dur && ui.view === 'run') toast('模擬考還在計時，可以從練習頁「繼續」'); ui.view = 'home'; ui.grid = false; draw(); window.scrollTo(0, 0); return true; }
     if (act === 'resume') { ui.view = 'run'; if (s && s.pauseAt) { s.paused += Date.now() - s.pauseAt; s.pauseAt = null; } draw(); return true; }
     if (act === 'quit') { ex().s = null; save(); draw(); return true; }
     if (act === 'result') { ui.view = 'result'; draw(); return true; }
@@ -403,7 +419,7 @@ ${text || '（還沒作答）'}
       if (s.mode === 'full' && left && !confirm(`還有 ${left} 題沒作答，確定交卷？`)) return true;
       submit(); window.scrollTo(0, 0); return true;
     }
-    if (act === 'quick') { const sel = $('#xqSubj'); ui.qs = sel ? sel.value : ''; quick(ui.qs, ui.qn || 10, false, ui.cat).catch(() => toast('題目載入失敗，請確認網路連線')); return true; }
+    if (act === 'quick') { quick(ui.qs, ui.qn || 10, false, ui.cat).catch(() => toast('題目載入失敗，請確認網路連線')); return true; }
     if (act === 'wrong') { quick(null, 0, true).catch(() => toast('題目載入失敗，請確認網路連線')); return true; }
     if (act === 'ai' && s) {
       const [d, q] = qOf(s.qs[s.i]);
@@ -432,7 +448,7 @@ ${text || '（還沒作答）'}
     const p = INDEX.find(x => x.id === id);
     const dlg = $('#xMode');
     const h = (ex().hist[id] || [])[0];
-    $('#xmBody').innerHTML = `<p class="mv-q">${p.y} 學年度${KIND[p.kind]}${esc(p.subj)}</p>${h ? `<p class="sub">上次模擬考（${esc(h.d)}）：<b>${h.g}</b>／${h.m} 分，用時 ${fmtT(h.t)}</p>` : ''}<p class="sub">${p.n} 題${p.open ? `（其中 ${p.open} 題非選擇題，${ex().open ? '會出現，自己用 AI 批改' : '預設跳過，可在考古題首頁打開'}）` : ''}・正式考試 ${p.min || '—'} 分鐘</p>
+    $('#xmBody').innerHTML = `<p class="mv-q">${p.y} 學年度${KIND[p.kind]}${esc(p.subj)}</p>${h ? `<p class="sub">上次模擬考（${esc(h.d)}）：<b>${h.g}</b>／${h.m} 分，用時 ${fmtT(h.t)}</p>` : ''}<p class="sub">${p.n} 題${p.open ? `（其中 ${p.open} 題非選擇題，${ex().open ? '會出現，自己用 AI 批改' : '預設跳過，可在練習頁打開'}）` : ''}・正式考試 ${p.min || '—'} 分鐘</p>
       <div class="xm-opts"><button class="xm-o" type="button" data-xact="full"><b>${icon('cal', 'sm')}模擬考</b><span>照正式時間倒數計時，交卷後才看答案和分數。</span></button>
       <button class="xm-o" type="button" data-xact="practice"><b>${icon('check', 'sm')}練習</b><span>不限時，每題作答後可以馬上對答案。</span></button></div>`;
     if (!dlg.open) dlg.showModal();
@@ -450,7 +466,6 @@ ${text || '（還沒作答）'}
   function onChange(ev) {
     const t = ev.target;
     if (t.id === 'xOpen') { ex().open = t.checked; save(); return true; }
-    if (t.id === 'xqSubj') { ui.qs = t.value; ui.cat = ''; draw(); return true; }
     return false;
   }
   function onToggle(ev) {
@@ -475,5 +490,7 @@ ${text || '（還沒作答）'}
   // leaving the tab pauses a practice clock; a mock exam keeps running, like the real one
   function leave() { const s = sess(); if (s && !s.done && !s.dur && !s.pauseAt) { s.pauseAt = Date.now(); save(); } clearInterval(timer); document.body.classList.remove('xfocus'); }
   function enter() { const s = sess(); if (s && !s.done && s.pauseAt && ui.view === 'run') { s.paused += Date.now() - s.pauseAt; s.pauseAt = null; } draw(); }
-  return { draw, enter, leave, onClick, onInput, onChange, onToggle, onKey, has: () => INDEX.length > 0 };
+  /** From 首頁 or 怎麼進步: 10 questions of one subject right away. */
+  function quickStart(subj) { ui.qs = subj; ui.cat = ''; quick(subj, 10).catch(() => toast('題目載入失敗，請確認網路連線')); }
+  return { draw, enter, leave, onClick, onInput, onChange, onToggle, onKey, quickStart, has: () => INDEX.length > 0 };
 };

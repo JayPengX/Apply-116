@@ -15,7 +15,9 @@ const js = (p, name) => {
   if (/<\/script/i.test(out)) throw new Error(name + ' contains </script');
   return out;
 };
-const css = transformSync(r('src/styles.css'), { loader: 'css', minify: true, target }).code;
+// the digits-only display face (scripts/font_digits.py) is inlined, so the page needs no font download
+const digits = 'data:font/woff2;base64,' + readFileSync(join(root, 'src/vendor/digits.woff2')).toString('base64');
+const css = transformSync(r('src/styles.css'), { loader: 'css', minify: true, target }).code.split('__DIGITS__').join(digits);
 const data = gzipSync(readFileSync(join(root, 'build/app-data.json')), { level: 9 }).toString('base64');
 let html = r('src/index.html');
 const parts = { '/*__CSS__*/': css, '/*__DATA__*/': data, '/*__INFLATE__*/': js('src/vendor/tiny-inflate.js', 'tiny-inflate'), '/*__LOGIC__*/': js('src/logic.js', 'logic.js'), '/*__EXAM__*/': js('src/exam.js', 'exam.js'), '/*__APP__*/': js('src/app.js', 'app.js'),

@@ -38,11 +38,19 @@ async function setSlider(page, sel, v, touch) {
 }
 async function setScores(page, s, touch) {
   for (const [k, v] of Object.entries(s)) {
-    if (k === '聽') await page.click(`#scorePanel [data-listen="${v}"]`);
-    else await setSlider(page, `#scorePanel [data-slider="${k}"]`, v, touch);
+    if (k === '聽') await page.click(`.view:not([hidden]) [data-listen="${v}"]`);
+    else await setSlider(page, `.view:not([hidden]) [data-slider="${k}"]`, v, touch);
   }
 }
 const scores = page => page.evaluate(() => window.__app.st().scores);
+// Five places in the tab bar (首頁 找校系 志願 練習 我的); 怎麼進步 and 時程與規則 are pages under 練習 and 我的.
+const PLACES = ['home', 'explore', 'plan', 'exam', 'scores'];
+async function go(page, tab) {
+  if ((await page.locator('#ctxSheet').evaluate(d => d.open))) await page.click('#ctxSheet [data-act="ctxClose"]');
+  if (PLACES.includes(tab)) await page.click(`${(await page.locator('#bottomnav').isVisible()) ? '#bottomnav' : '#tabs'} [data-tab="${tab}"]`);
+  else await page.evaluate(t => { location.hash = '#' + t; }, tab);
+  await page.waitForFunction(t => !document.querySelector('#view-' + t).hidden, tab);
+}
 
 // Text that should never break: short labels (buttons, chips, pills, headings…) running onto a second line, and
 // sentences whose last line is only 1–3 characters. Runs in the page.
@@ -74,15 +82,20 @@ try {
     const { ctx, page, errors, external } = await newPage(browser, { viewport: { width: 1360, height: 900 } });
     const t0 = Date.now();
     await page.goto(URL_);
-    await page.waitForSelector('.row');
+    await page.waitForSelector('#home .ob .track');
     ok(Date.now() - t0 < 5000, `loads in ${Date.now() - t0} ms`);
+    ok((await page.locator('#home .ob .track').count()) === 6, 'first visit opens 首頁 on the three steps, scores on an answer card');
+    await page.click('#home [data-act="obDone"]');
+    ok((await page.locator('#home .h-sum.empty').count()) === 1 && (await page.evaluate(() => window.__app.st().ob)) === 1, '略過 leaves the steps for good; 首頁 asks for scores');
+    await go(page, 'explore');
+    await page.waitForSelector('.row');
     ok((await page.locator('#list .row[data-code]').count()) === 50, 'first page shows 50 departments before scores');
-    ok(await page.locator('#overview .start').isVisible(), 'first visit shows the three steps');
+    ok(await page.locator('#overview .start').isVisible(), '找校系 without scores says to enter them');
     ok((await page.locator('#rail #scorePanel').count()) === 0 && (await page.locator('#rail #filterPanel').count()) === 1, '找校系 sidebar holds only the filters');
     ok(/另有 \d+ 個特殊組別/.test(await page.locator('#overview').innerText()), 'says how many special groups are left out');
 
     // scores live on their own page
-    await page.click('#overview .start [data-tab="scores"]');
+    await go(page, 'scores');
     await page.waitForSelector('#scorePanel [data-slider]');
     ok((await page.locator('.srccard[data-src="test"]').getAttribute('aria-pressed')) === 'true', '學測級分 is the source in use');
     await setScores(page, { 國: 12 });
@@ -99,8 +112,8 @@ try {
     await page.waitForTimeout(450);
     ok((await scores(page)).社 === '13', 'arrow key raises a score');
     await page.click('#scores .result-card [data-tab="explore"]');
-    await page.waitForSelector('#ctxExplore .ctxbar');
-    ok((await page.locator('#ctxExplore .sg').count()) === 5, '找校系 shows which scores the 落點 use');
+    await page.waitForSelector('#view-explore:not([hidden]) .row');
+    ok(/國12 英15 數B1 社13/.test(await page.locator('#scorePill').innerText()), 'the header pill shows which scores the 落點 use');
 
     await page.click('#filterPanel [data-group="法政"]');
     const ov = await page.locator('#overview').innerText();
@@ -185,7 +198,8 @@ try {
     ok((await page.locator('#planList li[data-code]').count()) === 6, 'plan tab lists 6');
     ok((await page.locator('#plan .cal > li').count()) > 3, 'plan calendar rendered');
     ok((await page.locator('#plan .check').count()) > 2, 'plan checks rendered');
-    ok((await page.locator('#prep .cbars li').count()) === 6, '二階準備 shows a score-mix bar per 志願');
+    await page.click('#plan [data-pt="prep"]');
+    ok((await page.locator('#prep .cbars li').count()) === 6, '準備清單 shows a score-mix bar per 志願');
     // each matrix row's count matches its dots, and the P row agrees with the 系' own 審查資料 lists
     const mx = await page.evaluate(() => {
       const D = window.__app.D;
@@ -197,9 +211,19 @@ try {
     });
     ok(mx.rows > 5 && mx.consistent, `審查資料 matrix counts match its dots (${mx.rows} rows)`);
     ok(mx.p === mx.wantP, `P 就讀動機 row matches the 系 lists (${mx.p} of 6)`);
+    await page.click('#plan [data-pt="plan"]');
     const first = await page.locator('#planList li[data-code]').first().getAttribute('data-code');
     await page.click(`#planList [data-down="${first}"]`);
     ok((await page.locator('#planList li[data-code]').nth(1).getAttribute('data-code')) === first, 'move down works');
+    // drag the number of the third 志願 to the top
+    await page.locator('#planList').evaluate(e => e.scrollIntoView({ block: 'start' }));
+    const lastCode = await page.locator('#planList li[data-code]').nth(2).getAttribute('data-code');
+    const h = await page.locator(`#planList [data-drag="${lastCode}"]`).boundingBox(), top = await page.locator('#planList li[data-code]').first().boundingBox();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 - ((h.y - top.y + 10) * i) / 8);
+    await page.mouse.up();
+    ok((await page.evaluate(() => window.__app.st().plan[0])) === lastCode, 'dragging a 志願 by its number reorders the list');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="csvPlan"]')]);
     ok(dl.suggestedFilename().endsWith('.csv'), 'CSV downloads');
     await page.screenshot({ path: join(SHOTS, 'desktop-plan.png'), fullPage: true });
@@ -217,19 +241,24 @@ try {
     await page.waitForFunction(() => !document.querySelector('#report .rp-text').value.includes('給 AI 的說明'));
     ok(true, 'the AI prompt can be left out');
     await page.click('#report [data-act="repClose"]');
-    // 我的學習歷程: tick what you have, each 志願 says what is still missing
+    // 我的學習歷程 (準備清單): tick what you have, each 志願 says what is still missing
+    await page.click('#plan [data-pt="prep"]');
     await page.click('#haveSec [data-have="O"]');
     await page.waitForFunction(() => window.__app.st().have.includes('O'));
     ok((await page.locator('#haveSec .hv-list li').count()) === 6 && /還要寫|還沒有東西可以放|都已經有可以放的/.test(await page.locator('#haveSec').innerText()), '學習歷程 checklist lists the 6 志願 and what is missing');
     ok(/有了/.test(await page.locator('#prep').innerText()), 'the 審查資料 matrix marks what you have');
-    await page.click('#tabs [data-tab="explore"]');
+    await go(page, 'explore');
     await page.waitForSelector('.row');
-    ok((await scores(page)).英 === '15' && /英\s*15/.test(await page.locator('#ctxExplore').innerText()), 'scores survive reload');
+    ok((await scores(page)).英 === '15' && /英15/.test(await page.locator('#scorePill').innerText()), 'scores survive reload');
 
     // boost tab: the same filters as 找校系 (法政 is still on there)
     ok((await page.evaluate(() => window.__app.st().f.groups)).includes('法政'), '找校系 still filtered to 法政');
-    await page.click('#tabs [data-tab="boost"]');
+    await go(page, 'exam');
+    await page.waitForSelector('#xBoost [data-tab="boost"]');
+    ok(/最值得拚/.test(await page.locator('#xBoost').innerText()), '練習 opens with the subject most worth it');
+    await page.click('#xBoost [data-tab="boost"]');
     await page.waitForSelector('#boost .gains');
+    ok((await page.locator('#bottomnav [aria-current], #tabs [aria-current]').first().getAttribute('data-tab')) === 'exam', '怎麼進步 sits under 練習 in the tab bar');
     const btxt = await page.locator('#boost').innerText();
     ok(btxt.includes('擋住') && btxt.includes('數學B'), 'boost tab names the 數B blocker');
     const nOf = async () => Number((/共 ([\d,]+) 個/.exec(await page.locator('#boost .scopebar').innerText()) || [])[1].replace(/,/g, ''));
@@ -278,7 +307,7 @@ try {
     await page.screenshot({ path: join(SHOTS, 'desktop-boost.png'), fullPage: true });
 
     // 模考: pick 翰林第二次 (its 五標 come built in), type scores, see the 標, save, analysis appears
-    await page.click('#tabs [data-tab="scores"]');
+    await go(page, 'scores');
     await page.click('#scores [data-act="mfNew"]');
     await page.waitForSelector('#mockForm');
     await page.selectOption('#mfPreset', '第三次學測模擬考');
@@ -337,7 +366,7 @@ try {
     await page.click('#tabs [data-tab="explore"]');
     await page.waitForSelector('#list .row');
     ok((await page.locator('#list .r-uac').count()) > 0, '找校系 rows show the same 系 in 分發');
-    await page.click('#overview [data-path="uac"]');
+    await page.click('#pathSeg [data-path="uac"]');
     await page.waitForSelector('#list .urow');
     ok((await page.locator('#list .row:not(.urow)').count()) === 0 && /分發系組/.test(await page.locator('#overview').innerText()), '只看分發 lists 分發 系組 only');
     await page.click('#tabs [data-tab="scores"]');
@@ -348,7 +377,7 @@ try {
     ok((await page.evaluate(() => window.__app.evaluateUac('0001').tier)) === '不符', 'not taking 歷史 → 臺大中文 (uses 歷史) is 過不了');
     await page.click('[data-act="astReset"]');
     // with a 模考 in use, 試算 is on that 模考's own 級分 and 五標: unchanged, it gives exactly the current 落點
-    await page.click('#tabs [data-tab="boost"]');
+    await go(page, 'boost');
     await page.waitForSelector('#tryOut table');
     const rowsTry = await page.locator('#tryOut table tbody tr').allInnerTexts();
     ok(rowsTry.length === 2 && rowsTry[0].replace('現在', '') === rowsTry[1].replace('試算', ''), '試算 on the 模考 scale starts equal to the current 落點');
@@ -371,11 +400,14 @@ try {
     ok(dd.includes('翰林第三次') && /英文 均標\s*6 級分以上/.test(dd), 'the detail shows the 模考 and its 五標 in 檢定');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#detail').open);
-    // switch back from the bar on 找校系
-    await page.click('#tabs [data-tab="explore"]');
-    await page.selectOption('#ctxExplore [data-srcsel]', 'test');
-    ok((await page.evaluate(() => window.__app.st().src)) === 'test' && (await page.evaluate(() => window.__app.evaluate('007022').th.items.find(i => i.k === '英').need)) === 8, 'the 落點依據 switch goes back to 學測級分 and 115 五標');
-    await page.click('#tabs [data-tab="scores"]');
+    // switch back from the header pill
+    await go(page, 'explore');
+    ok(/三模/.test(await page.locator('#scorePill').innerText()), 'the pill names the 模考 in use');
+    await page.click('#scorePill');
+    await page.waitForSelector('#ctxSheet[open] .srccard[data-src="test"]');
+    await page.click('#ctxSheet .srccard[data-src="test"]');
+    ok((await page.evaluate(() => window.__app.st().src)) === 'test' && (await page.evaluate(() => window.__app.evaluate('007022').th.items.find(i => i.k === '英').need)) === 8, 'the pill switches back to 學測級分 and 115 五標');
+    await go(page, 'scores');
     const ids = (await page.evaluate(() => window.__app.st().mocks)).map(m => m.id);
     for (const id of ids) {
       await page.click(`.srccard[data-src="${id}"]`);
@@ -385,8 +417,19 @@ try {
     ok((await page.evaluate(() => window.__app.st().mocks.length)) === 0 && (await page.evaluate(() => window.__app.st().src)) === 'test', '模考 can be deleted (the source falls back to 學測級分)');
 
     // guide
-    await page.click('#tabs [data-tab="guide"]');
-    ok((await page.locator('#guide').innerText()).includes('登記就讀志願序'), 'guide renders');
+    await page.click('#scores .tool[data-tab="guide"]');
+    await page.waitForSelector('#view-guide:not([hidden])');
+    ok((await page.locator('#guide').innerText()).includes('登記就讀志願序'), '時程與規則 opens from 我的');
+    await page.click('#guide .backlink');
+    ok(!(await page.locator('#view-scores').isHidden()), 'its back link returns to 我的');
+    // 首頁 with scores: the 落點 summary and next steps
+    await go(page, 'home');
+    await page.waitForSelector('#home .h-sum .hs-big');
+    ok(/穩過或應該過/.test(await page.locator('#home .h-sum').innerText()) && (await page.locator('#home .nx').count()) >= 2, '首頁 sums up the 落點 and lists next steps');
+    await page.click('#home .h-sum [data-tiers="穩,適中"]');
+    await page.waitForSelector('#view-explore:not([hidden]) .row');
+    ok((await page.evaluate(() => window.__app.st().f.tiers.join())) === '穩,適中', '首頁 opens 找校系 on 穩過＋應該過');
+    await page.evaluate(() => { const st = window.__app.st(); st.f.tiers = ['穩', '適中', '衝', '難', '無資料']; window.__app.render(); });
 
     // deep link
     await page.goto(URL_ + '#d=001012');
@@ -407,14 +450,21 @@ try {
   {
     const { ctx, page, errors } = await newPage(browser, { ...devices['iPhone 13'] });
     await page.goto(URL_);
-    await page.waitForSelector('.row');
+    await page.waitForSelector('#home .ob .track');
     ok(await page.locator('#bottomnav').isVisible(), 'bottom tab bar on phone');
-    await page.click('#bottomnav [data-tab="scores"]');
     await setScores(page, { 國: 12, 英: 15, 社: 13 }, true);
     const s = await scores(page);
-    ok(s.國 === '12' && s.英 === '15' && s.社 === '13', 'taps set the scores: ' + JSON.stringify(s));
-    await page.click('#bottomnav [data-tab="explore"]');
-    await page.waitForSelector('#ctxExplore .ctxbar');
+    ok(s.國 === '12' && s.英 === '15' && s.社 === '13', 'taps on the answer card set the scores: ' + JSON.stringify(s));
+    ok((await page.locator('#home .ob .track').count()) === 6, 'the steps stay open while scores come in');
+    await page.click('#home [data-act="obNext"]');
+    await page.click('#home .ob [data-group="法政"]');
+    await page.click('#home [data-act="obNext"]');
+    ok(/穩過或應該過/.test(await page.locator('#home .ob').innerText()), 'step 3 shows the 落點 right away');
+    await page.click('#home [data-act="obDone"]');
+    await page.waitForSelector('#home .h-sum');
+    await page.evaluate(() => { window.__app.st().f.groups = []; window.__app.render(); });
+    await go(page, 'explore');
+    await page.waitForSelector('.row');
     await page.screenshot({ path: join(SHOTS, 'phone-list.png') });
 
     // filters live in a bottom sheet
@@ -439,9 +489,9 @@ try {
 
     // a full plan, so the 二階準備 matrix is on the page for the overflow check
     await page.evaluate(() => { const D = window.__app.D; window.__app.st().plan = D.depts.filter(d => d.g.includes('法政')).slice(0, 6).map(d => d.c); window.__app.render(); });
-    for (const tab of ['scores', 'explore', 'plan', 'boost', 'guide']) {
-      await page.click(`#bottomnav [data-tab="${tab}"]`);
-      if (tab === 'plan') ok((await page.locator('#prep .rmx').count()) === 1, '二階準備 matrix on phone');
+    for (const tab of ['home', 'scores', 'explore', 'plan', 'prep', 'exam', 'boost', 'guide']) {
+      if (tab === 'prep') await page.click('#plan [data-pt="prep"]'); else await go(page, tab);
+      if (tab === 'prep') ok((await page.locator('#prep .rmx').count()) === 1, '二階準備 matrix on phone');
       if (tab === 'boost') await page.waitForSelector('#boost .gains');
       await page.waitForTimeout(100);
       const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -456,10 +506,10 @@ try {
   console.log('dark mode');
   {
     const { ctx, page } = await newPage(browser, { colorScheme: 'dark', viewport: { width: 1200, height: 800 } });
-    await page.goto(URL_);
+    await page.goto(URL_ + '#explore');
     await page.waitForSelector('.row');
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    ok(bg === 'rgb(14, 17, 22)', 'dark background ' + bg);
+    ok(bg === 'rgb(14, 20, 30)', 'dark background ' + bg);
     await page.click('#themeBtn');
     const bg2 = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     ok(bg2 !== bg, 'theme button switches to light ' + bg2);
@@ -472,6 +522,9 @@ try {
     const { ctx, page, errors } = await newPage(browser);
     await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '12' }, f: { st2: ['satHeavy', 'noInterview'] }, fav: [], plan: [] })); } });
     await page.goto(URL_);
+    await page.waitForSelector('#home .h-sum');
+    ok(!(await page.locator('#home .ob').count()), 'someone with saved scores never sees the first-visit steps');
+    await go(page, 'explore');
     await page.waitForSelector('.row');
     const f = await page.evaluate(() => window.__app.st().f);
     ok(f.sat === 'heavy' && JSON.stringify(f.st2) === '["noInterview"]', 'old「學測佔 50% 以上」chip becomes the 50% 以上 choice: ' + JSON.stringify({ sat: f.sat, st2: f.st2 }));
@@ -484,10 +537,10 @@ try {
   {
     const A = await newPage(browser, devices['iPhone 13']);
     await A.page.goto(URL_);
-    await A.page.waitForSelector('.row');
+    await A.page.waitForSelector('#home');
     await A.page.evaluate(() => { const st = window.__app.st(); st.scores.國 = '12'; st.plan = window.__app.D.depts.slice(0, 3).map(d => d.c); st.have = ['O']; window.__app.render(); });
-    await A.page.click('#bottomnav [data-tab="plan"]');
-    await A.page.click('[data-act="moveOpen"]');
+    await go(A.page, 'scores');
+    await A.page.click('#scores [data-act="moveOpen"]');
     await A.page.waitForSelector('#mvCode');
     const code = await A.page.inputValue('#mvCode');
     ok(/^[zj][A-Za-z0-9_-]+$/.test(code) && code.length < 2000, `transfer code is short and URL-safe (${code.length})`);
@@ -500,8 +553,8 @@ try {
     ok(got.p === 3 && got.g === '12' && got.h === 'O' && got.hash === '', 'the other device gets the 志願, scores and 學習歷程, and the link is cleared');
     // pasting the code works too
     await B.page.evaluate(() => { window.__app.st().plan = []; window.__app.render(); });
-    await B.page.click('#bottomnav [data-tab="plan"]');
-    await B.page.click('[data-act="moveOpen"]');
+    await go(B.page, 'scores');
+    await B.page.click('#scores [data-act="moveOpen"]');
     await B.page.waitForSelector('#mvPaste');
     await B.page.fill('#mvPaste', code);
     await B.page.click('[data-act="movePaste"]');
@@ -573,9 +626,8 @@ try {
   {
     const { ctx, page, errors } = await newPage(browser);
     await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
-    await page.goto(URL_);
-    await page.waitForSelector('.row');
-    await page.click('#tabs [data-tab="scores"]');
+    await page.goto(URL_ + '#scores');
+    await page.waitForSelector('#scorePanel [data-slider]');
     await setScores(page, { 國: 10 });
     ok((await scores(page)).國 === '10' && errors.length === 0, 'works when localStorage throws');
     await ctx.close();
@@ -584,7 +636,7 @@ try {
   console.log('模考 saved by an older version');
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 900 } });
-    await page.goto(URL_);
+    await page.goto(URL_ + '#explore');
     await page.waitForSelector('.row');
     await page.waitForTimeout(400); // let the app's own debounced save finish before writing old-format data
     await page.evaluate(() => {
