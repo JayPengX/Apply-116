@@ -143,6 +143,7 @@
 | 115 分科測驗各科級分累計表與五標、115 學測（使用於分發入學）60 級分累計表 | 大學入學考試中心 | `data/raw/ceec115ast/` |
 | 111–115 學測、分科歷屆試題（docx、PDF）、選擇（填）題答案、非選擇題評分原則 | 大學入學考試中心「歷年試題及答題卷」（`scripts/fetch_exams.py`） | `docs/exams/`（轉好的檔案；原始檔不進 git） |
 | 116 日程與規則 | 教育部《116 學年度大學多元入學學生手冊》 | `data/raw/116_student_handbook.pdf` |
+| 116 各校共通說明事項（同校可報系數、二階報名繳費與審查資料截止、重要事項說明） | 甄選會 116 校系分則查詢（行動版「共通說明事項」，`scripts/fetch_school_notes.py`） | `data/official/cac116_schools.json` |
 | 116 審查資料規定（課程學習成果最多 3 件、多元表現最多 10 件與綜整心得、學習歷程自述與其他各做成一個 PDF） | 甄選會《116 學年度大學申請入學招生簡章》總則 | `data/raw/cac116/116_apply_general_rules.pdf` |
 
 興趣測驗題目：Armstrong, P. I., Allison, W., & Rounds, J. (2008). Development and initial validation of brief public domain RIASEC marker scales. *Journal of Vocational Behavior, 73*, 287–299（[RIASEC Markers](http://jrounds.weebly.com/riasec-markers-scalesitems.html)，作者授權非商業使用並註明出處；不屬於本專案的 MIT 授權）。
@@ -155,7 +156,12 @@
 - 115 五標跟大考中心成績標準一覽表一致；級分累計表每一列都能加總對上。
 - 每一筆 115 對應都指向官方分發標準一覽表裡真的存在的 115 校系，名稱不同的一定有標註。
 - 舊版比對有 3 筆配錯（臺南大學體育/教育公費生、北市大教育/體育公費生、臺藝大擦弦/彈弦組），已移除並標明原因。
-- 沒有 115 資料的 107 個校系，每一個都寫了原因；名稱相近的去年校系只當提示，不拿來算落點。
+- 116 更名的 17 個系（政大、北市大、北教大 資科→資工，長庚 材化，北市大 電物應化，中正 紫荊，暨南 半導體學士班，開南 電影，中信 整合行銷）用舊系名的 115 一階結果，最多判「應該過」並標明；其餘 90 個沒有 115 資料的校系，每一個都寫了原因，名稱相近的去年校系只當提示，不拿來算落點。
+- **2026-12-01 全部重新核對**：
+  - 甄選會 116 校系分則 2,240 頁重新下載，逐欄（科目、檢定、倍率、加權、名額、二階比例、審查資料、日期、費用、備註）比對：**0 差異**。
+  - 考分會 116 分發校系分則 1,777 系組重新下載比對：**0 差異**。
+  - 115 一階篩選最低級分（官方只有圖片，人工逐格判讀）跟「大學問」逐系比對 1,792 個系：**同一關的數字沒有任何衝突**。不同的地方只有：大學問不列 APCS 關卡、不列 116 沒用到的科目、新組別對應到不同的去年系組，以及 18 個青儲組官方印「--」而大學問寫了數字（抽官方圖片確認我們是對的）。屏東、東華、臺東、金門四校大學問沒有，只有原本的兩次判讀。
+  - 各校共通說明事項（同校可報系數、二階報名繳費期間）64 校全部抓取，兩種寫法都解析得到。
 
 ## 開發
 
@@ -172,6 +178,9 @@ npm run test:e2e            # 瀏覽器測試（Playwright Chromium；擋掉所�
 python3 scripts/fetch_exams.py   # 大考中心 111 年起的試題 docx、PDF、答案、評分原則 → data/raw/exams/（約 300 MB，不進 git）
 python3 scripts/parse_exams.py   # → docs/exams/<id>.js（每份考卷）、docs/exams/img/、docs/exams/index.json
 python3 scripts/check_exams.py   # 每題答案都在選項裡、選填格數對、沒有空白題
+
+# 各校共通說明事項（同校可報系數、二階報名繳費、重要事項說明）
+python3 scripts/fetch_school_notes.py   # → data/official/cac116_schools.json（甄選會會擋太快的請求，慢慢抓）
 npm run test:exams               # 瀏覽器逐份逐題打開檢查（圖片、選項、作答方式、版面寬度），約 5 分鐘
 ```
 
