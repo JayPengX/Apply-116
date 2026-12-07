@@ -1858,3 +1858,48 @@ mark{background:var(--mark-bg);color:var(--mark-fg);padding:0 .08em;border-radiu
 .listhead .listbar{flex:1 1 auto;min-width:0;margin:0}
 .lb-sort{display:none}
 .sortbox select{min-height:34px;border-radius:999px;font-size:13px;padding-right:30px}
+/* pills are wider since they carry bubbles: their columns size to fit */
+.slot{grid-template-columns:26px auto minmax(0,1fr) auto}
+.slot.empty{grid-template-columns:26px minmax(0,1fr)}
+.fav{grid-template-columns:auto minmax(0,1fr) auto}
+@media (max-width:719px){
+  .slot{grid-template-columns:22px auto minmax(0,1fr)}
+  .slot.empty{grid-template-columns:22px minmax(0,1fr)}
+  .fav{grid-template-columns:auto minmax(0,1fr)}
+  .fav .fav-act{justify-self:end}
+}
+/* 志願 搭配: six slots, each the 落點's bubbles on its own tint */
+.mix-h{align-items:center}
+.mix-h .mix{flex:1;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;max-width:420px}
+.mix span{height:30px;border-radius:9px;min-width:0;overflow:hidden}
+.mix span.t1{background:var(--t1-bg);color:var(--t1)}.mix span.t2{background:var(--t2-bg);color:var(--t2)}.mix span.t3{background:var(--t3-bg);color:var(--t3)}
+.mix span.t4{background:var(--t4-bg);color:var(--t4)}.mix span.t5{background:var(--t5-bg);color:var(--t5)}.mix span.t6{background:var(--t6-bg);color:var(--t6)}
+.mix span .sig{transform:none;gap:1.5px}
+.mix span .sig b:nth-child(n){width:5px;height:5px;border-width:1.2px}
+/* 審查資料 matrix: the column numbers do not stick (the app bar's height varies) */
+.rmx thead th{position:static}
+
+/* 練習: 考古題 | 怎麼進步 */
+.xtabs{display:flex;width:100%}
+.xtabs button{flex:1;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14.5px}
+/* 首頁: every feature as a tile */
+.h-feats h2{font-size:17px;margin:4px 2px 10px}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.feat{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow-1),0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent);transition:transform .15s}
+.feat:hover{transform:translateY(-1px)}
+.feat:active{transform:scale(.98)}
+.feat:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.feat .i{width:34px;height:34px;padding:7px;border-radius:11px;background:var(--brand-soft);color:var(--brand);margin-bottom:6px}
+.feat b{font-size:14.5px}
+.feat small{font-size:12px;color:var(--text-3)}
+@media (max-width:719px){
+  .feats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .feat{padding:12px 8px;align-items:center;text-align:center;border-radius:16px}
+  .feat .i{margin-bottom:4px}
+  .feat b{font-size:13px}
+  .feat small{font-size:10.5px;line-height:1.35}
+}
+@media (min-width:960px){#home>.h-feats{grid-area:tools}.feats{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* 我的: jump to a section */
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+#scores .sec{scroll-margin-top:calc(var(--bar-h) + 24px)}
