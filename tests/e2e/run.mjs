@@ -533,35 +533,25 @@ try {
     await ctx.close();
   }
 
-  console.log('換裝置: link and code');
+  // Jay 12-08: "make orbit the only way to save progress that last more than a local": no transfer link, code or
+  // backup file; an old 換裝置 link brings nothing in and says to use the Orbit Pass; 我的 leads with the Orbit Pass.
+  console.log('only the Orbit Pass keeps data past this browser');
   {
-    const A = await newPage(browser, devices['iPhone 13']);
-    await A.page.goto(URL_);
-    await A.page.waitForSelector('#home');
-    await A.page.evaluate(() => { const st = window.__app.st(); st.scores.國 = '12'; st.plan = window.__app.D.depts.slice(0, 3).map(d => d.c); st.have = ['O']; window.__app.render(); });
-    await go(A.page, 'scores');
-    await A.page.click('#scores [data-act="moveOpen"]');
-    await A.page.waitForSelector('#mvCode');
-    const code = await A.page.inputValue('#mvCode');
-    ok(/^[zj][A-Za-z0-9_-]+$/.test(code) && code.length < 2000, `transfer code is short and URL-safe (${code.length})`);
-    const B = await newPage(browser, devices['iPhone 13']);
-    await B.page.goto(URL_ + '#import=' + code);
-    await B.page.waitForSelector('[data-act="moveApply"]');
-    ok(/3 個志願/.test(await B.page.locator('#mvBody').innerText()), 'opening the link says what will come in, before replacing anything');
-    await B.page.click('[data-act="moveApply"]');
-    const got = await B.page.evaluate(() => ({ p: window.__app.st().plan.length, g: window.__app.st().scores.國, h: window.__app.st().have.join(), hash: location.hash }));
-    ok(got.p === 3 && got.g === '12' && got.h === 'O' && got.hash === '', 'the other device gets the 志願, scores and 學習歷程, and the link is cleared');
-    // pasting the code works too
-    await B.page.evaluate(() => { window.__app.st().plan = []; window.__app.render(); });
-    await go(B.page, 'scores');
-    await B.page.click('#scores [data-act="moveOpen"]');
-    await B.page.waitForSelector('#mvPaste');
-    await B.page.fill('#mvPaste', code);
-    await B.page.click('[data-act="movePaste"]');
-    await B.page.click('[data-act="moveApply"]');
-    ok((await B.page.evaluate(() => window.__app.st().plan.length)) === 3, 'a pasted code imports the same way');
-    ok(A.errors.length === 0 && B.errors.length === 0, 'no console errors' + (A.errors.concat(B.errors).length ? ': ' + A.errors.concat(B.errors).join(' | ') : ''));
-    await A.ctx.close(); await B.ctx.close();
+    const { ctx, page, errors } = await newPage(browser, devices['iPhone 13']);
+    const old = 'j' + Buffer.from(JSON.stringify({ v: 1, scores: { 國: '12' }, plan: ['001012', '001022', '001032'] })).toString('base64url');
+    await page.goto(URL_ + '#import=' + old);
+    await page.waitForSelector('#home');
+    await page.waitForFunction(() => document.querySelector('#toast')?.classList.contains('show'));
+    const got = await page.evaluate(() => ({ p: window.__app.st().plan.length, g: window.__app.st().scores.國 || '', hash: location.hash, t: document.querySelector('#toast').textContent, asked: !!document.querySelector('[data-act="moveApply"]') }));
+    ok(got.p === 0 && got.g === '' && !got.asked && got.hash === '', 'an old transfer link brings nothing in and is cleared: ' + JSON.stringify(got));
+    ok(/Orbit Pass/.test(got.t), 'and says to use the Orbit Pass: ' + got.t);
+    await go(page, 'scores');
+    const card = page.locator('#scores .orbit-pass');
+    ok((await card.count()) === 1 && /登入/.test(await card.innerText()), '我的 shows the Orbit Pass card with 登入');
+    ok(await card.locator('img').evaluate(i => i.complete && i.naturalWidth > 0), 'its Orbit Pass mark loads');
+    ok(!(await page.locator('[data-act="moveOpen"], [data-act="exportState"], #importState').count()), 'no transfer link, code or backup file left');
+    ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
   }
 
   // Jay 12-08: the tool moved to jaypengx.com/apply/; the old address only forwards, with what was saved there.
