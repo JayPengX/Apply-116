@@ -564,6 +564,59 @@ try {
     await A.ctx.close(); await B.ctx.close();
   }
 
+  // Jay 12-08: the tool moved to jaypengx.com/apply/; the old address only forwards, with what was saved there.
+  console.log('the old address forwards, with what was saved there');
+  {
+    const { readFileSync } = await import('node:fs');
+    const ctx = await browser.newContext(devices['iPhone 13']);
+    const page_ = readFileSync(join(root, 'dist', 'index.html'));
+    await ctx.route(/^https?:/, r => {
+      const u = new URL(r.request().url());
+      if (u.host === 'jaypengx.github.io') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: readFileSync(join(root, 'moved', 'index.html')) });
+      if (u.host === 'jaypengx.com' && u.pathname === '/apply/') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: page_ });
+      return r.abort();
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (location.host === 'jaypengx.github.io' && !sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '13', 英: '12' }, plan: ['001012', '001022'], fav: ['001032'], theme: 'dark' }));
+      }
+    });
+    await page.goto('https://jaypengx.github.io/Apply-116/');
+    await page.waitForURL(/^https:\/\/jaypengx\.com\/apply\/$/);
+    await page.waitForFunction(() => window.__app && window.__app.st().plan.length === 2);
+    const got = await page.evaluate(() => ({ s: window.__app.st().scores.國, f: window.__app.st().fav.join(), hash: location.hash }));
+    ok(got.s === '13' && got.f === '001032' && got.hash === '', 'a fresh device at the new address takes what the old one saved, and the link is cleared');
+    // Someone who already has their own data here is asked first.
+    await page.evaluate(() => { window.__app.st().plan = ['001042']; window.__app.render(); });
+    await page.waitForTimeout(300);
+    await page.goto('https://jaypengx.github.io/Apply-116/');
+    await page.waitForSelector('[data-act="moveApply"]');
+    ok((await page.evaluate(() => window.__app.st().plan.join())) === '001042', 'a device with its own data here is asked before anything is replaced');
+    ok(errors.length === 0, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }
+
+  // After the year's last date the home page says the year is over (until the next year's data is in).
+  console.log('after the year is over');
+  {
+    const { ctx, page, errors } = await newPage(browser, devices['iPhone 13']);
+    await page.clock.setFixedTime(new Date('2027-09-01T10:00:00+08:00'));
+    await page.goto(URL_);
+    await page.waitForSelector('#home');
+    await page.click('[data-act="obDone"]').catch(() => {});
+    await page.waitForSelector('#home .h-sum');
+    ok(/116 學年度的申請和分發都結束了/.test(await page.locator('#home').innerText()), 'the home page says 116 is over');
+    await page.clock.setFixedTime(new Date('2027-03-01T10:00:00+08:00'));
+    await page.evaluate(() => window.__app.render());
+    ok(!/都結束了/.test(await page.locator('#home').innerText()), 'and not while it runs');
+    ok(errors.length === 0, 'no console errors');
+    await ctx.close();
+  }
+
   console.log('考古題');
   {
     const { ctx, page, errors } = await newPage(browser, devices['iPhone 13']);
