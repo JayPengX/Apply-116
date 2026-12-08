@@ -220,7 +220,7 @@ window.ExamUI = function (ctx) {
     };
     const kinds = ['gsat', 'ast'].map(k => {
       const rows = subs.map(sj => row(k, sj)).join('');
-      return rows ? `<section class="sec">${ctx.hIcon(k === 'gsat' ? 'doc' : 'book', `${KIND[k]}整份考卷`)}<p class="sub">${k === 'gsat' ? '學科能力測驗' : '分科測驗'} 111–115 學年度。按年份選模擬考（照正式時間計時）或練習；% 是上次模擬考的得分率。</p><ul class="xp-list">${rows}</ul></section>` : '';
+      return rows ? `<section class="sec">${ctx.hIcon(k === 'gsat' ? 'doc' : 'book', `${KIND[k]}整份考卷`)}<p class="sub">${k === 'gsat' ? '學科能力測驗' : '分科測驗'} 111–115。% 是上次模擬考得分率。</p><ul class="xp-list">${rows}</ul></section>` : '';
     }).join('');
     const resume = s && !s.done ? `<section class="sec xr-card"><div><b>${esc(s.title)}</b><small>${s.mode === 'full' ? '模擬考' : '練習'}・第 ${s.i + 1}／${s.qs.length} 題${s.dur ? `・剩 ${fmtT(s.dur - elapsed(s))}` : ''}</small></div><div class="xr-act"><button class="btn primary sm" type="button" data-xact="resume">繼續</button><button class="btn sm" type="button" data-xact="quit">放棄</button></div></section>` : s && s.done ? `<section class="sec xr-card"><div><b>${esc(s.title)}</b><small>上次結果：${s.got}／${s.max} 分</small></div><div class="xr-act"><button class="btn sm" type="button" data-xact="result">看結果</button></div></section>` : '';
     // one tile per subject: how you do on it so far, and how many of its questions sit in 錯題本
@@ -243,7 +243,7 @@ window.ExamUI = function (ctx) {
       <section class="sec xq-more"><button class="xq-wrong" type="button" data-xact="wrong" ${e.wrong.length ? '' : 'disabled'}><span>${icon('reset', 'sm')}<b>錯題本</b><small>${e.wrong.length ? '答錯的題目自動收進來，答對就移出' : '答錯的題目會自動收進來'}</small></span><b class="num">${e.wrong.length}</b></button>
         <label class="fcheck"><input type="checkbox" id="xOpen" ${e.open ? 'checked' : ''}> 整份考卷包含非選擇題（Orbit AI 照評分原則批改）</label></section>
       ${kinds || '<p class="hint">考古題資料還沒有放上來。</p>'}
-      <p class="hint xp-src">試題、答案和評分原則：財團法人大學入學考試中心基金會（ceec.edu.tw），著作權屬大考中心，本站非營利使用並註明出處。圖表較多的題目直接用官方試卷的截圖。非選擇題由 Orbit AI 照大考中心的評分原則批改（要登入有 Orbit AI 的 Orbit Pass），也可以自己對照評分原則給分。</p>`;
+      <p class="hint xp-src">試題、答案、評分原則：大考中心（ceec.edu.tw），著作權屬大考中心，非營利使用。</p>`;
   }
 
   /** Categories of a subject's questions (社會 → 歷史／地理／公民, 自然 → 物理…, 數學 → 單元, 英文 → 題型), from the index. */

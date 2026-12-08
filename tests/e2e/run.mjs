@@ -491,6 +491,12 @@ try {
       if (tab === 'prep') ok((await page.locator('#prep .rmx').count()) === 1, '二階準備 matrix on phone');
       if (tab === 'boost') await page.waitForSelector('#boost .gains');
       await page.waitForTimeout(100);
+      if (tab === 'plan') {
+        // each action button holds its own words: none narrower than its content, none over the next
+        const acts = await page.evaluate(() => [...document.querySelectorAll('#plan .page-actions .btn')].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), l: r.left, r: r.right, top: r.top, clip: b.scrollWidth - b.clientWidth }; }));
+        const hit = acts.filter((a, i) => a.clip > 1 || acts.some((o, j) => j !== i && Math.abs(o.top - a.top) < 4 && o.l < a.r - 1 && o.r > a.l + 1));
+        ok(acts.length >= 2 && !hit.length, `志願's buttons (${acts.map(a => a.t || '·').join(' ')}) don't overlap on phone` + (hit.length ? ': ' + JSON.stringify(hit) : ''));
+      }
       const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       ok(sw <= 0, `no horizontal scroll on phone: ${tab} (overflow ${sw})`);
       const bad = await page.evaluate(layoutIssues);

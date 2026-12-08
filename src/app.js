@@ -452,7 +452,7 @@ loadAppData().then(D => {
    *  save progress that last more than a local"). Signed out: why to sign in; signed in: where this device stands. */
   function passCardHTML() {
     const s = side.state;
-    const line = s.in ? passLine() : '現在只存在這個瀏覽器：清除資料或換裝置就不見了。登入 Orbit Pass，到哪台都在。';
+    const line = s.in ? passLine() : '只存在這個瀏覽器。登入 Orbit Pass，換裝置也在。';
     return `<button type="button" class="orbit-pass${s.in ? ' in' : ''}" data-act="passOpen"><img src="${PASS_MARK}" alt="" width="48" height="48"><span class="op-t"><b>Orbit Pass</b><small>${s.in && !s.error && s.live !== false && s.at ? '<i class="op-dot" aria-hidden="true"></i>' : ''}${esc(line)}</small></span>${s.in ? `<svg class="i op-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>` : '<span class="op-in">登入</span>'}</button>`;
   }
   /** Signed in: where this device stands with the Pass. */
@@ -978,7 +978,7 @@ loadAppData().then(D => {
     const test = card('test', '學測級分', '目標或正式成績', hasScores(st.scores) || st.scores.聽 ? sgridHTML(st.scores, STD(), cols) : '<span class="muted sc-empty">還沒填，按這裡填</span>', !c.mock);
     const mocks = mocksByDate().reverse().map(m => card(m.id, esc(mName(m)), mdText(m.d), sgridHTML(msc(m), m.std, cols), c.mock === m)).join('');
     return `<div class="srccards">${test}${mocks}<button type="button" class="srccard add" data-act="mfNew">${icon('plus')}<b>新增模考</b><span class="sc-sub">選翰林哪一次，五標自動帶入</span></button></div>
-      <p class="hint sc-key">小字是那份成績的標：<i class="lvb l0">頂</i><i class="lvb l1">前</i><i class="lvb l2">均</i><i class="lvb l3">後</i><i class="lvb l4">底</i>（模考用那次的五標）</p>`;
+      <p class="hint sc-key"><i class="lvb l0">頂</i><i class="lvb l1">前</i><i class="lvb l2">均</i><i class="lvb l3">後</i><i class="lvb l4">底</i></p>`;
   }
   /** The selected 模考: each subject's 標 on that 模考, the 學測 級分 it reads as, and what 檢定 compares. */
   function mockViewHTML(m) {
@@ -1012,7 +1012,7 @@ loadAppData().then(D => {
     const lane = (t, sub, cnt, total, good, best) => `<div class="rc-lane"><div class="rc-h"><b>${t}</b><small>${sub}</small><span class="rc-g">${GOOD} <b class="num">${fmtN(good)}</b></span></div>
       ${total ? tierBarHTML(cnt, total, { label: t }) : ''}${best && best.length ? `<p class="rc-best">最搶手：${best.map(nm).join('、')}</p>` : ''}</div>`;
     const empty = `<p class="hint">${emptyScopeHTML()}</p>`;
-    return `<section class="sec result-card" id="resultSec">${hIcon('target', '落點分布')}<p class="sub">用「${esc(c.name)}」看${P === 'both' ? '兩條路：申請看一階，分發看學測＋分科總分' : P === 'app' ? '申請入學一階' : '分發：學測＋分科總分'}。</p>
+    return `<section class="sec result-card" id="resultSec">${hIcon('target', '落點分布')}<p class="sub">用「${esc(c.name)}」算。</p>
       ${U ? `<div class="pathbar">${pathSegHTML()}</div>` : ''}
       ${scopeBarHTML(P === 'uac' ? us.length : scope.length)}
       ${!showA ? '' : scope.length ? lane('申請入學', `一階・${fmtN(scope.length)} 個系`, n, scope.length, p ? p.app.length : scope.filter(d => isGood(tierOf(d))).length, p && p.aBest) : empty}
@@ -1167,14 +1167,14 @@ loadAppData().then(D => {
         <span class="gx-bar"><i style="width:${((x.share / maxShare) * 100).toFixed(1)}%"></i></span>
         <span class="gx-m">${x.subjects.length ? `<span class="gx-s">看重 ${x.subjects.map(k => `<i class="${strong.has(k) ? 'on' : ''}">${ABBR[k]}</i>`).join('')}</span>` : ''}${x.best.length ? `<span class="gx-b">最搶手：${x.best.map(d => esc(schShort(d) + ' ' + d.n)).join('、')}</span>` : ''}</span>
       </button></li>`;
-    return `<section class="sec" id="strengthSec">${hIcon('compass', '還不確定讀什麼？')}<p class="sub">從強項看哪些學群最有機會。按一個學群，列出你${GOOD}的系，去年門檻高的在前。${(l => (l ? `照你的篩選：${esc(l)}。` : ''))(scopeLabel({ ...st.f, groups: [], list: 'all' }))}</p>
+    return `<section class="sec" id="strengthSec">${hIcon('compass', '還不確定讀什麼？')}<p class="sub">你的強項最有機會的學群。${(l => (l ? `照你的篩選：${esc(l)}。` : ''))(scopeLabel({ ...st.f, groups: [], list: 'all' }))}</p>
       <div class="str-rank" aria-label="各科在 115 考生的排名">${ranks.map(x => `<span class="sr-c ${cls(x.top)}"><b>${subj(x.k)}</b><small>${fmtTop(x.top)}</small></span>`).join('')}</div>
       <div class="hol"><span class="hol-l">興趣量表結果（可略過，選 1–3 個）</span><div class="hol-c" role="group" aria-label="興趣代碼">${HOL.map(([h, n, d]) => `<button type="button" class="chip" data-hol="${h}" aria-pressed="${st.hol.includes(h)}" title="${d}"><b>${h}</b>${n}</button>`).join('')}</div>
         ${quizCardHTML()}
-        <p class="hint">高一做過大考中心興趣量表的話，直接選結果的前 1–3 碼。各碼適合的學類，上網到 <a href="${COLLEGO}" target="_blank" rel="noopener">ColleGo!</a> 查。</p></div>
+        <p class="hint">選興趣量表結果的前 1–3 碼（<a href="${COLLEGO}" target="_blank" rel="noopener">ColleGo!</a>）。</p></div>
       <ol class="gxs">${shown.map(row).join('')}</ol>
       ${gs.length > 6 ? `<button class="textbtn gx-more" type="button" data-act="gxAll">${ui.gxAll ? '收起' : `看全部 ${gs.length} 個學群`}</button>` : ''}
-      <p class="hint">數字是${GOOD}的系／學群的系數，條越長比例越高。「看重」是這個學群一階最常篩的科目，亮的是你的強項。興趣和學群的對應只是大致參考。</p></section>`;
+      <p class="hint">數字：${GOOD}的系／全部。亮的「看重」科目是你的強項。</p></section>`;
   }
   function renderScores() {
     const el = $('#scores'), m = srcMock();
@@ -1182,7 +1182,7 @@ loadAppData().then(D => {
     const head = `<header class="page-h"><div><h1>我的</h1><p>成績、模考和工具。</p></div></header>
       ${passCardHTML()}
       <section class="tools" aria-label="工具">
-        <button type="button" class="tool wide ai-tool" data-act="advOpen">${icon('ai')}<b>升學顧問</b><small>Orbit AI 看你的成績、志願和落點，回答你的問題</small></button>
+        <button type="button" class="tool wide ai-tool" data-act="advOpen">${icon('ai')}<b>升學顧問</b><small>問 AI 你的落點和志願</small></button>
         <button type="button" class="tool" data-tab="guide">${icon('cal')}<b>時程與規則</b><small>申請入學每一步</small></button>
         <button type="button" class="tool" data-act="reportOpen">${icon('doc')}<b>完整報告</b><small>給老師或家長看</small></button>
         <button type="button" class="tool" data-act="quizOpen">${icon('compass')}<b>興趣測驗</b><small>${quizResult(st.quiz) ? '結果 ' + quizResult(st.quiz).code.join('') : '48 題，約 5 分鐘'}</small></button>
@@ -1193,7 +1193,7 @@ loadAppData().then(D => {
     const editor = ui.mf ? mockFormHTML() : m ? mockViewHTML(m) : `<section class="sec score-panel" id="scorePanel">${scoreEditor()}</section>`;
     keepFocus(el, () => {
       const jumps = [['#srcPick', '成績'], ['#astSec', '分科'], ['#resultSec', '申請 vs 分發'], ['#strengthSec', '學群探索'], ['#trendSec', '模考進退步']];
-      el.innerHTML = head + `<nav class="jumps" aria-label="跳到">${jumps.map(([s, l]) => `<button type="button" class="chip" data-act="goSec" data-sec="${s}">${l}</button>`).join('')}</nav>` + `<section class="sec" id="srcPick">${hIcon('sliders', '看落點用哪一份成績')}<p class="sub">按一下換。每次模考存一筆，就能比較。116 學測成績 2/25 公布前，可以用模考或目標分數。</p>${sourceCardsHTML()}</section>` + editor + (ui.mf ? '' : (U && hasScores(cur().S) ? astEditorHTML() : '') + resultCardHTML() + strengthHTML()) + (st.mocks.length && !ui.mf ? trendHTML(scopeDepts()) : '') + `<section class="sec">${mockRefHTML()}</section>` + themeRow;
+      el.innerHTML = head + `<nav class="jumps" aria-label="跳到">${jumps.map(([s, l]) => `<button type="button" class="chip" data-act="goSec" data-sec="${s}">${l}</button>`).join('')}</nav>` + `<section class="sec" id="srcPick">${hIcon('sliders', '看落點用哪一份成績')}<p class="sub">116 學測 2/25 公布前，先用模考或目標分數。</p>${sourceCardsHTML()}</section>` + editor + (ui.mf ? '' : (U && hasScores(cur().S) ? astEditorHTML() : '') + resultCardHTML() + strengthHTML()) + (st.mocks.length && !ui.mf ? trendHTML(scopeDepts()) : '') + `<section class="sec">${mockRefHTML()}</section>` + themeRow;
     });
   }
 
@@ -1216,7 +1216,7 @@ loadAppData().then(D => {
     const s = st.scores, any = hasScores(s);
     const years = Object.keys(D.std).sort().reverse().map(y => `<option value="${y}" ${y === st.stdYear ? 'selected' : ''}>${y} 學年度學測五標</option>`).join('') + `<option value="custom" ${st.stdYear === 'custom' ? 'selected' : ''}>自訂（例如 116 五標公布後）</option>`;
     return `<div class="sec-hh">${hIcon('edit', '學測級分')}${any || s.聽 ? '<button class="textbtn" type="button" data-act="clearScores">全部清除</button>' : ''}</div>
-      <p class="sub">${any ? '點或拖曳格子改級分，下面的結果會跟著變。' : '點格子填級分：目標分數也可以。沒考的科目空著。'}格子下的「頂前均後底」是${stdName()}。</p>
+      <p class="sub">${any ? '點或拖曳格子改級分。' : '點格子填級分，沒考的空著。'}標是${stdName()}。</p>
       <div class="sliders">${SCORE_KEYS.map(k => sliderHTML('slider', k, subj(k), L.val(s, k) || 0, 15)).join('')}
         <div class="srow listen-row"><span class="srow-l" id="lab-listen">英聽</span>${listenHTML(s.聽)}</div>
       </div>
@@ -1618,17 +1618,17 @@ loadAppData().then(D => {
   }
   // How each kind of 審查資料 is handed in (116 簡章總則：審查資料上傳).
   const REVIEW_HOW = {
-    修課紀錄: '學習歷程資料庫提供',
-    課程學習成果: '從學習歷程資料庫挑最多 3 件，有哪幾類就挑哪幾類',
-    多元表現: '從學習歷程資料庫挑最多 10 件，有哪幾類就挑哪幾類；另寫綜整心得 N（800 字、3 張圖以內）',
-    學習歷程自述: '自己寫，列出的幾項都寫到，做成一個 PDF 上傳',
-    其他: '自己做成一個 PDF，內容依各系規定',
+    修課紀錄: '資料庫自動提供',
+    課程學習成果: '挑最多 3 件',
+    多元表現: '挑最多 10 件＋綜整心得 N（800 字）',
+    學習歷程自述: '自己寫，合成一個 PDF',
+    其他: '依各系規定，一個 PDF',
   };
   const codeChip = (c, t) => { const h = c && HAVE_CODES.includes(c) && st.have.includes(c); return `<span class="code${h ? ' have' : ''}"${h ? ' title="你有了"' : ''}>${c ? `<b>${esc(c)}</b>` : ''}${esc(t)}${h ? icon('check', 'xs') : ''}</span>`; };
   function reviewHTML(d) {
     const gs = L.reviewGroups(d.rv);
     if (!gs.length) return '';
-    return `<h4 class="d-h4">要交的審查資料</h4><p class="hint rg-note">列出的是這個系會看的類別，不用每一類都有。挑最能代表你、跟這個系有關的；字數和必交項目以「審查資料說明」為準。</p><div class="rgs">${gs.map(g => `<div class="rg"><p class="rg-h"><b>${esc(g.g)}</b>${REVIEW_HOW[g.g] ? `<span>${esc(REVIEW_HOW[g.g])}</span>` : ''}</p><div class="codes">${(g.g === '其他' ? g.items.map(it => codeChip(it.c, it.t)) : g.codes.map(c => codeChip(c, REVIEW[c] || ''))).join('')}</div></div>`).join('')}</div>`;
+    return `<h4 class="d-h4">要交的審查資料</h4><p class="hint rg-note">不用每類都有，挑跟這個系有關的。</p><div class="rgs">${gs.map(g => `<div class="rg"><p class="rg-h"><b>${esc(g.g)}</b>${REVIEW_HOW[g.g] ? `<span>${esc(REVIEW_HOW[g.g])}</span>` : ''}</p><div class="codes">${(g.g === '其他' ? g.items.map(it => codeChip(it.c, it.t)) : g.codes.map(c => codeChip(c, REVIEW[c] || ''))).join('')}</div></div>`).join('')}</div>`;
   }
   const foldHTML = (title, text) => `<details class="fold"><summary>${icon('chevR', 'sm')}${esc(title)}</summary><div class="long">${esc(text)}</div></details>`;
   function stage2HTML(d) {
@@ -1637,7 +1637,7 @@ loadAppData().then(D => {
     let h = `<section class="d-sec">${hIcon('users', '第二階段：總成績怎麼算', 'h3', '<small>116 校系分則</small>')}<p class="s2lead">${stage2Lead(d)}</p>`;
     if (parts.length) {
       h += `<div class="wbars">${parts.map(x => `<div class="wbar"><span class="wl">${esc(x.n)}${x.t ? `<span class="muted">（${esc(x.t)}以上）</span>` : ''}</span><span class="wt"><i style="width:${x.p}%"></i>${x.kind === 'sat' && sat ? `<i class="mine" style="width:${sat.points.toFixed(1)}%"></i>` : ''}</span><b>${x.p}%</b></div>`).join('')}</div>`;
-      if (sat) h += `<p class="hint">深色是你的學測部分：約 ${sat.points.toFixed(1)} / ${sat.of} 分（${Math.round(sat.pct * 100)}%）。依多數學校「級分 × 權重」換算的估計${sat.missing ? '，沒考的科目以 0 計' : ''}。</p>`;
+      if (sat) h += `<p class="hint">深色是你的學測部分：約 ${sat.points.toFixed(1)} / ${sat.of} 分（${Math.round(sat.pct * 100)}%）${sat.missing ? '，沒考的以 0 計' : ''}。</p>`;
     }
     const w = d.sub.filter(s => s.w != null).map(s => `${subj(s.k)} × ${s.w}`).join('、');
     h += `<dl class="kv" style="margin-top:14px"><dt>學測採計</dt><dd>${esc(w || '—')}</dd>
@@ -1680,11 +1680,11 @@ loadAppData().then(D => {
     if (et) h += `<section class="d-sec">${hIcon('history', '115 錄取後統一分發', 'h3', '<small>參考</small>')}<p style="font-size:14.5px">${esc(et)}。</p><p class="hint" style="margin-top:6px">遞補越深，代表越多錄取的人最後選了別的系，備取比較有機會。</p></section>`;
     h += uacTwinHTML(d);
     const S = SCHOOL[d.sid];
-    if (S.limT || S.pay) h += `<section class="d-sec">${hIcon('shield', '學校規定', 'h3', `<small>${esc(S.n)} 共通說明事項</small>`)}<div class="kv">${S.lim ? `<span>可報系數</span><span><b>最多 ${S.lim} 個</b>（同校）</span>` : S.limT ? `<span>可報系數</span><span>${esc(S.limT)}</span>` : ''}${S.pay ? `<span>二階報名繳費</span><span>${esc(rocText(S.pay))}<br><small class="muted">通過一階後到學校網站報名繳費，沒繳不能參加甄試</small></span>` : ''}${S.up ? `<span>審查資料上傳</span><span>${esc(rocText(S.up))}</span>` : ''}</div>
+    if (S.limT || S.pay) h += `<section class="d-sec">${hIcon('shield', '學校規定', 'h3', `<small>${esc(S.n)} 共通說明事項</small>`)}<div class="kv">${S.lim ? `<span>可報系數</span><span><b>最多 ${S.lim} 個</b>（同校）</span>` : S.limT ? `<span>可報系數</span><span>${esc(S.limT)}</span>` : ''}${S.pay ? `<span>二階報名繳費</span><span>${esc(rocText(S.pay))}<br><small class="muted">過一階後到學校網站繳，沒繳不能甄試</small></span>` : ''}${S.up ? `<span>審查資料上傳</span><span>${esc(rocText(S.up))}</span>` : ''}</div>
       ${S.imp ? `<details class="fold"><summary>${icon('chevR', 'sm')}重要事項說明</summary><div class="long">${esc(S.imp)}</div></details>` : ''}</section>`;
     const ex = Object.entries(d.extra || {}).map(([k, v]) => ({ indigenous_extra: '原住民外加', offshore_extra: '離島外加', vision_extra: '願景計畫外加' }[k] + ' ' + v));
-    h += `<section class="d-sec">${hIcon('info', '備註', 'h3')}<div class="long">${esc(d.notes || '—')}</div>
-      <p class="src">${[...ex, d.vul ? '列在甄選會「116 訂有扶助弱勢招生措施校系一覽表」' : '', '學群：' + d.g.join('、')].filter(Boolean).map(esc).join(' · ')}<br>資料：甄選會 116 校系分則（${esc(D.fetched116)} 擷取）。以官方網站最新公告為準。</p></section>`;
+    h += `<section class="d-sec">${hIcon('info', '備註', 'h3')}${(d.notes || '').length > 80 ? foldHTML('系的說明', d.notes) : `<div class="long">${esc(d.notes || '—')}</div>`}
+      <p class="src">${[...ex, d.vul ? '有扶助弱勢措施' : '', '學群：' + d.g.join('、')].filter(Boolean).map(esc).join(' · ')}<br>甄選會 116 校系分則（${esc(D.fetched116)}），以官方公告為準。</p></section>`;
     return h;
   }
   function detailFoot(d) {
@@ -1797,22 +1797,22 @@ loadAppData().then(D => {
     else if (Object.keys(perSchool).some(sid => SCHOOL[sid].lim)) ck('ok', '沒有超過各校可報的系數', Object.entries(perSchool).filter(([sid, ds]) => ds.length > 1 && SCHOOL[sid].lim).map(([sid, ds]) => `${esc(SCHOOL[sid].n.replace(/^國立/, ''))} ${ds.length}／${SCHOOL[sid].lim}`).join('、'));
     // 第二階段 報名繳費 is done on each school's own site, and some close weeks before the 審查資料 deadline
     const pays = Object.keys(perSchool).filter(sid => SCHOOL[sid].payEnd).sort((a, b) => (SCHOOL[a].payEnd < SCHOOL[b].payEnd ? -1 : 1));
-    if (pays.length) ck('info', `二階報名繳費最早 ${L.fmtDay(SCHOOL[pays[0]].payEnd)} 截止（${esc(SCHOOL[pays[0]].n.replace(/^國立/, ''))}）`, `通過一階後要到各校網站報名繳費，沒繳就不能參加甄試：<ul>${pays.map(sid => `<li>${esc(SCHOOL[sid].n.replace(/^國立/, ''))}：${esc(rocText(SCHOOL[sid].pay))}</li>`).join('')}</ul>`);
+    if (pays.length) ck('info', `二階報名繳費最早 ${L.fmtDay(SCHOOL[pays[0]].payEnd)} 截止（${esc(SCHOOL[pays[0]].n.replace(/^國立/, ''))}）`, `過一階後到各校網站繳，沒繳不能甄試：<ul>${pays.map(sid => `<li>${esc(SCH_SHORT[SCHOOL[sid].n] || SCHOOL[sid].n.replace(/^國立/, ''))} ${esc(rocText(SCHOOL[sid].pay).replace(/起至/g, ' – ').replace(/止$/, ''))}</li>`).join('')}</ul>`);
     const fee2 = P.reduce((a, d) => a + (d.fee || 0), 0);
-    ck('info', `費用約 ${fmtN(P.length * 100 + fee2)} 元`, `報名費 ${P.length * 100} 元（低收入戶免繳、中低收入戶每系 40 元），甄試費全部約 ${fmtN(fee2)} 元。`);
+    ck('info', `費用約 ${fmtN(P.length * 100 + fee2)} 元`, `報名費 ${P.length * 100} 元＋甄試費約 ${fmtN(fee2)} 元（低收入戶免報名費）。`);
     return out;
   }
   function calendarHTML(P) {
     const ev = [];
     P.forEach(d => {
-      const n = sch(d).replace(/^國立/, '') + ' ' + d.n;
+      const n = schShort(d) + ' ' + d.n;
       const dd = mdOf(d.dd), rd = mdOf(d.rd);
-      if (dd) ev.push({ md: dd, kind: '截止', cls: '', t: n + '：審查資料上傳截止' });
+      if (dd) ev.push({ md: dd, kind: '截止', cls: '', t: n + ' 審查資料' });
       d.idays.forEach(x => ev.push({ md: x, kind: '甄試', cls: 'iv', t: n }));
       if (rd) ev.push({ md: rd, kind: '放榜', cls: '', t: n });
     });
-    [...new Set(P.map(d => d.sid))].forEach(sid => { const s = SCHOOL[sid]; if (s.payEnd) ev.push({ md: s.payEnd, kind: '繳費', cls: '', t: s.n.replace(/^國立/, '') + '：二階報名繳費截止' }); });
-    ev.push({ md: '03-30', kind: '甄選會', cls: 'sys', t: '一階篩選結果公布（9:00）' }, { md: '06-03', kind: '甄選會', cls: 'sys', t: '登記就讀志願序（6/3–6/4），正取、備取都要登記' }, { md: '06-10', kind: '甄選會', cls: 'sys', t: '統一分發結果' });
+    [...new Set(P.map(d => d.sid))].forEach(sid => { const s = SCHOOL[sid]; if (s.payEnd) ev.push({ md: s.payEnd, kind: '繳費', cls: '', t: (SCH_SHORT[s.n] || s.n.replace(/^國立/, '')) + ' 二階報名費' }); });
+    ev.push({ md: '03-30', kind: '甄選會', cls: 'sys', t: '一階篩選結果公布（9:00）' }, { md: '06-03', kind: '甄選會', cls: 'sys', t: '登記志願序（到 6/4，正備取都要）' }, { md: '06-10', kind: '甄選會', cls: 'sys', t: '統一分發結果' });
     const by = new Map();
     ev.sort((a, b) => (a.md < b.md ? -1 : a.md > b.md ? 1 : 0)).forEach(x => { if (!by.has(x.md)) by.set(x.md, []); by.get(x.md).push(x); });
     const today = todayISO();
@@ -1945,7 +1945,7 @@ loadAppData().then(D => {
     const favBody = `<section class="sec">${hIcon('star', '收藏')}<p class="sub">${favs.length ? `${favs.length} 個 · 從這裡排進志願` : '在「找校系」按星號收藏想考慮的校系'}</p>${favs.length ? `<ol class="favs" id="favList">${favRows}</ol>` : `<div style="margin-top:14px"><button class="btn primary" type="button" data-tab="explore">${icon('search', 'sm')}去找校系</button></div>`}</section>`;
     const prepBody = haveHTML(P) + prepHTML(P);
     const h = `<header class="page-h"><div><h1>志願</h1><p>最多 6 個，順序就是你的偏好。</p></div>
-      <div class="page-actions">${aiBtnHTML('問 AI 我的志願', 'data-act="advOpen" data-ask="幫我檢查 6 個志願"', 'sm')}<button class="btn sm" type="button" data-act="reportOpen">${icon('doc', 'sm')}完整報告</button>${P.length || favs.length ? `<button class="btn sm" type="button" data-act="copyPlan" aria-label="複製文字" title="複製文字">${icon('copy', 'sm')}<span class="lbl">複製文字</span></button><button class="btn sm" type="button" data-act="csvPlan" aria-label="下載 CSV" title="下載 CSV">${icon('download', 'sm')}<span class="lbl">CSV</span></button><button class="btn sm" type="button" data-act="printPlan" aria-label="列印" title="列印">${icon('print', 'sm')}<span class="lbl">列印</span></button>` : ''}</div></header>
+      <div class="page-actions">${aiBtnHTML('問 AI', 'data-act="advOpen" data-ask="幫我檢查 6 個志願"', 'sm keep')}<button class="btn sm keep" type="button" data-act="reportOpen">${icon('doc', 'sm')}報告</button>${P.length || favs.length ? `<button class="btn sm" type="button" data-act="copyPlan" aria-label="複製文字" title="複製文字">${icon('copy', 'sm')}<span class="lbl">複製文字</span></button><button class="btn sm" type="button" data-act="csvPlan" aria-label="下載 CSV" title="下載 CSV">${icon('download', 'sm')}<span class="lbl">CSV</span></button><button class="btn sm" type="button" data-act="printPlan" aria-label="列印" title="列印">${icon('print', 'sm')}<span class="lbl">列印</span></button>` : ''}</div></header>
       <div class="segctl ptabs" role="group" aria-label="志願、收藏、準備清單">${tabs.map(([k, l, c]) => `<button type="button" data-act="planTab" data-pt="${k}" aria-pressed="${pt === k}">${l}${c ? `<span class="num">${c}</span>` : ''}</button>`).join('')}</div>
       ${pt === 'plan' ? planBody : pt === 'fav' ? favBody : prepBody}`;
     keepFocus($('#plan'), () => { $('#plan').innerHTML = h; });
@@ -2584,9 +2584,9 @@ loadAppData().then(D => {
           : '';
       return `<div class="ar"><span class="ak">${astName(k)}</span><div class="segctl sm" role="group" aria-label="${astName(k)}">${seg}</div>${body}${lv && mode ? `<span class="alv">${lv}</span>` : ''}</div>`;
     };
-    return `<section class="sec" id="astSec">${hIcon('edit', '分科成績', 'h2', '<small class="h-sub">想走分發入學的話</small>')}<p class="sub">每科 0–60 級分。還沒考就先用估計，或填目標、分科模考的成績。分發裡的學測科目也換成 60 級分（g 級分 ≈ 4g−3～4g）。</p>
+    return `<section class="sec" id="astSec">${hIcon('edit', '分科成績', 'h2', '<small class="h-sub">走分發才要</small>')}<p class="sub">每科 0–60 級分，沒考先用估計。</p>
       <div class="ars">${ASTK.map(row).join('')}</div>
-      <p class="hint">估計：你的學測在 115 分發考生裡排前幾 %，就當你在 115 分科考生裡也排那裡（數A → 數甲、數B → 數乙、自然 → 物化生、社會 → 歷地公；沒考對應的學測科目就不能估，要考的話選自己填）。分科只考一科、範圍更深，實際可能差很多。標是 115 分科五標。${st.ast ? ' <button class="textbtn" type="button" data-act="astReset">改回照學測自動選</button>' : ''}</p></section>`;
+      ${st.ast ? '<p class="hint"><button class="textbtn" type="button" data-act="astReset">改回照學測自動選</button></p>' : ''}<details class="ctx-how"><summary>${icon('info', 'sm')}估計怎麼算</summary><p class="hint">你的學測在 115 考生排前幾 %，就當分科也排那裡（數A→數甲、數B→數乙、自然→物化生、社會→歷地公）。沒考對應科目不能估。分科範圍更深，實際可能差很多。標是 115 分科五標；分發裡的學測科目換成 60 級分（g ≈ 4g−3～4g）。</p></details></section>`;
   }
   function uRowHTML(d) {
     const e = UEV.get(d.c), t = e ? e.tier : null, r = d.r115;
