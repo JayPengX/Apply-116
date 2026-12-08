@@ -322,6 +322,9 @@ loadAppData().then(D => {
     out.have = [...new Set(arr(s.have, c => HAVE_CODES.includes(c)))];
     // the first-visit steps were finished or skipped
     out.ob = s.ob === 1 ? 1 : 0;
+    // Orbit Pass: when what's saved last changed (the newer copy wins), and whether this device has met the Pass's copy
+    out.at = Number.isFinite(s.at) && s.at > 0 ? s.at : 0;
+    out.paired = s.paired === 1 ? 1 : 0;
     // 考古題: results, 錯題本 and an exam in progress (checked again by the exam module)
     out.ex = s.ex && typeof s.ex === 'object' && !Array.isArray(s.ex) ? s.ex : {};
     out.quiz = Array.isArray(s.quiz) ? s.quiz.slice(0, 48).map(x => (Number.isInteger(x) && x >= 0 && x <= 5 ? x : 0)) : [];
@@ -339,9 +342,127 @@ loadAppData().then(D => {
   }
   let st = load();
   let saveTimer = null;
+  // What's saved, without when or how it looks here: a change to it is a change (save() runs after every draw).
+  const bodyOf = s => JSON.stringify({ ...s, at: 0, theme: '', paired: 0 });
+  let savedBody = bodyOf(st);
+  // (Saved before the Pass came: older than any change made since.)
+  if (!st.at && hasData(st)) st.at = 1;
   function save() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage blocked: keep working in memory */ } }, 150);
+    saveTimer = setTimeout(() => {
+      const body = bodyOf(st);
+      if (body !== savedBody) {
+        savedBody = body;
+        st.at = Date.now();
+        side.changed();
+      }
+      try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage blocked: keep working in memory */ }
+    }, 150);
+  }
+  /** Anything of the person's own saved here (a fresh device has none). */
+  function hasData(s) {
+    return SCORE_KEYS.some(k => s.scores && L.val(s.scores, k) != null) || [s.plan, s.fav, s.mocks, s.have, s.hol].some(x => x && x.length) || (s.quiz || []).some(x => x) || Object.keys(s.ex || {}).length > 0;
+  }
+
+  // ------------------------------------------------------------------ Orbit Pass (Jay 12-08: "support Orbit Pass, but it's not a part of Orbit, orbit just there to support and save data")
+  // Signed in, the saved data goes to the person's Orbit Pass and comes back on any device signed in with it.
+  // The Pass's own page does the signing in, in a frame of this site (Orbit-Core site/connect/: its look and
+  // locks stay there); it reads and hands back the data through window.orbitSide. The newer copy wins; the first
+  // time a device that has data of its own meets a different copy on the Pass, the person chooses.
+  const SIDE_MARK = 'apply116-pass';
+  const side = (() => {
+    const listeners = new Set();
+    let frame = null;
+    let shut = null;
+    let ready = null;
+    let pass = { in: (() => { try { return localStorage.getItem(SIDE_MARK) === '1'; } catch (e) { return false; } })() };
+    const online = /^https:\/\/(orbit\.)?jaypengx\.com$/.test(location.origin) || /^http:\/\/localhost:\d+$/.test(location.origin);
+    function mount() {
+      if (frame || !online) return ready;
+      frame = document.createElement('iframe');
+      frame.className = 'pass-frame';
+      frame.title = 'Orbit Pass';
+      frame.hidden = true;
+      frame.src = '/Orbit-Core/connect/';
+      shut = document.createElement('button');
+      shut.type = 'button';
+      shut.className = 'icon-btn pass-shut';
+      shut.hidden = true;
+      shut.setAttribute('aria-label', '關閉');
+      shut.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+      shut.addEventListener('click', () => show(false));
+      ready = new Promise(done => (api.ready = done));
+      document.body.append(frame, shut);
+      return ready;
+    }
+    function show(on) {
+      if (!frame) return;
+      frame.hidden = !on;
+      shut.hidden = !on;
+      document.documentElement.classList.toggle('pass-open', on);
+    }
+    const api = {
+      app: 'apply',
+      payload: () => packState(),
+      decode: p => unpackState(p).catch(() => null),
+      has: () => hasData(st),
+      listen: fn => listeners.add(fn),
+      show,
+      said(s) {
+        pass = s;
+        try { localStorage.setItem(SIDE_MARK, s.in ? '1' : '0'); } catch (e) { /* storage blocked */ }
+        if (ui.tab === 'scores') renderScores();
+      },
+      async take(theirs) {
+        const mine = hasData(st), same = bodyOf(sanitize(theirs)) === bodyOf(st);
+        let use = !same && (!mine || (theirs.at || 0) > (st.at || 0));
+        if (!same && mine && hasData(theirs) && !st.paired) use = await chooseCopy(theirs);
+        st.paired = 1;
+        if (use) {
+          const keep = { theme: st.theme };
+          st = { ...sanitize(theirs), ...keep, paired: 1 };
+          savedBody = bodyOf(st);
+          ui.mf = null; ui.shown = PAGE;
+          render();
+        }
+        try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage blocked */ }
+      },
+    };
+    window.orbitSide = api;
+    return {
+      get state() { return pass; },
+      online,
+      changed: () => listeners.forEach(fn => fn()),
+      // Signed in on this device: kept in step from the start.
+      start: () => pass.in && mount(),
+      open: () => { if (!online) return toast('Orbit Pass 要在 jaypengx.com/apply/ 上用'); mount().then(() => frame.contentWindow.orbitBridge?.open()); },
+    };
+  })();
+  /** The 我的 row's line: where this device stands with the Pass. */
+  function passLine() {
+    const s = side.state;
+    if (!s.in) return '登入後，換裝置資料也在';
+    if (s.live === false) return '另一台裝置正在用';
+    if (s.error) return '暫時連不上，稍後再同步';
+    return s.at ? `已同步 ${new Date(s.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}` : '同步中…';
+  }
+  /** A device with its own data meets a different copy on the Pass: which one stays (the other is replaced). */
+  function chooseCopy(theirs) {
+    return new Promise(done => {
+      const dlg = $('#move'), body = $('#mvBody');
+      ui.pending = null;
+      body.innerHTML = `<p class="mv-q">要用哪一份資料？</p><p class="sub">Orbit Pass 上的：${esc(stateSummary(theirs)) || '（空的）'}</p>
+        <p class="sub">這台裝置的：${esc(stateSummary(st)) || '（空的）'}</p><p class="hint">選的那份會存到 Orbit Pass，另一份會被取代。不確定的話，先到「換裝置／備份」下載備份檔。</p>
+        <div class="mv-act"><button class="btn primary" type="button" id="useMine">用這台的</button><button class="btn" type="button" id="useTheirs">用 Orbit Pass 上的</button></div>`;
+      const title = $('#mvTitle');
+      title.textContent = 'Orbit Pass';
+      // (Closed any other way, the ✕ or Esc: this device's copy stays.)
+      let use = false;
+      dlg.addEventListener('close', () => { title.textContent = '換裝置／備份'; done(use); }, { once: true });
+      $('#useMine').addEventListener('click', () => dlg.close());
+      $('#useTheirs').addEventListener('click', () => { use = true; dlg.close(); });
+      if (!dlg.open) dlg.showModal();
+    });
   }
   const ui = { tab: '', planTab: 'plan', ob: 1, more: false, catsOpen: false, helpOpen: false, shown: PAGE, visible: 0, tryS: null, trySig: null, sheet: false, mf: null };
 
@@ -1012,7 +1133,7 @@ loadAppData().then(D => {
       <div class="str-rank" aria-label="各科在 115 考生的排名">${ranks.map(x => `<span class="sr-c ${cls(x.top)}"><b>${subj(x.k)}</b><small>${fmtTop(x.top)}</small></span>`).join('')}</div>
       <div class="hol"><span class="hol-l">興趣量表結果（可略過，選 1–3 個）</span><div class="hol-c" role="group" aria-label="興趣代碼">${HOL.map(([h, n, d]) => `<button type="button" class="chip" data-hol="${h}" aria-pressed="${st.hol.includes(h)}" title="${d}"><b>${h}</b>${n}</button>`).join('')}</div>
         ${quizCardHTML()}
-        <p class="hint">高一做過大考中心興趣量表的話，直接選結果的前 1–3 碼。<a href="${COLLEGO}" target="_blank" rel="noopener">ColleGo! 有各興趣代碼適合的學類</a>（要上網）。</p></div>
+        <p class="hint">高一做過大考中心興趣量表的話，直接選結果的前 1–3 碼。各碼適合的學類，上網到 <a href="${COLLEGO}" target="_blank" rel="noopener">ColleGo!</a> 查。</p></div>
       <ol class="gxs">${shown.map(row).join('')}</ol>
       ${gs.length > 6 ? `<button class="textbtn gx-more" type="button" data-act="gxAll">${ui.gxAll ? '收起' : `看全部 ${gs.length} 個學群`}</button>` : ''}
       <p class="hint">數字是${GOOD}的系／學群的系數，條越長比例越高。「看重」是這個學群一階最常篩的科目，亮的是你的強項。興趣和學群的對應只是大致參考。</p></section>`;
@@ -1020,12 +1141,14 @@ loadAppData().then(D => {
   function renderScores() {
     const el = $('#scores'), m = srcMock();
     const theme = st.theme || 'auto';
-    const head = `<header class="page-h"><div><h1>我的</h1><p>成績、模考和工具。資料只存在這台裝置，沒有帳號也不上傳。</p></div></header>
+    const head = `<header class="page-h"><div><h1>我的</h1><p>${side.state.in ? '成績、模考和工具。存在這台裝置，也存在你的 Orbit Pass。' : '成績、模考和工具。資料存在這台裝置；用 Orbit Pass 登入，換裝置也在。'}</p></div></header>
       <section class="tools" aria-label="工具">
         <button type="button" class="tool" data-tab="guide">${icon('cal')}<b>時程與規則</b><small>申請入學每一步</small></button>
         <button type="button" class="tool" data-act="moveOpen">${icon('upload')}<b>換裝置／備份</b><small>用連結或轉移碼帶走</small></button>
+        <button type="button" class="tool" data-act="passOpen">${icon('user')}<b>Orbit Pass</b><small>${passLine()}</small></button>
         <button type="button" class="tool" data-act="reportOpen">${icon('doc')}<b>完整報告</b><small>可以貼給 AI 或老師</small></button>
         <button type="button" class="tool" data-act="quizOpen">${icon('compass')}<b>興趣測驗</b><small>${quizResult(st.quiz) ? '結果 ' + quizResult(st.quiz).code.join('') : '48 題，約 5 分鐘'}</small></button>
+        <a class="tool" href="mailto:hello@jaypengx.com?subject=${encodeURIComponent('大學選系：問題或建議')}">${icon('info')}<b>問題與建議</b><small>寫信給 Jay</small></a>
       </section>
 `;
     const themeRow = `<div class="theme-row"><span>外觀</span><div class="segctl" role="group" aria-label="外觀">${[['auto', '跟系統'], ['light', '淺色'], ['dark', '深色']].map(([k, l]) => `<button type="button" data-act="theme" data-theme="${k}" aria-pressed="${theme === k}">${l}</button>`).join('')}</div></div>`;
@@ -1966,7 +2089,7 @@ loadAppData().then(D => {
   const pipe = (u8, tf) => new Response(new Blob([u8]).stream().pipeThrough(tf)).arrayBuffer().then(x => new Uint8Array(x));
   /** Everything you saved, as one short code: z + base64url(length, raw deflate), or j + base64url(JSON) without CompressionStream. */
   async function packState() {
-    const { theme, ...rest } = st;
+    const { theme, paired, ...rest } = st;
     const raw = new TextEncoder().encode(JSON.stringify(rest));
     if (!window.CompressionStream) return 'j' + b64u(raw);
     const z = await pipe(raw, new CompressionStream('deflate-raw')), out = new Uint8Array(z.length + 4);
@@ -1990,9 +2113,10 @@ loadAppData().then(D => {
   const linkFor = code => location.origin + location.pathname + '#import=' + code;
   const stateSummary = s => [`${(s.plan || []).length} 個志願`, `${(s.fav || []).length} 個收藏`, `${(s.mocks || []).length} 次模考`, SCORE_KEYS.some(k => s.scores && L.val(s.scores, k) != null) ? '學測級分' : '', (s.quiz || []).some(x => x) ? '興趣測驗' : '', (s.have || []).length ? '學習歷程勾選' : ''].filter(Boolean).join('、');
   function applyImported(s) {
-    const theme = st.theme;
+    const theme = st.theme, paired = st.paired;
     st = sanitize(s);
     st.theme = theme;
+    st.paired = paired;
     ui.mf = null; ui.shown = PAGE;
     render();
   }
@@ -2524,7 +2648,9 @@ loadAppData().then(D => {
     const card = x => x.id === 'boost' ? `<div id="hBoost">${has ? '<div class="nx skel" aria-hidden="true"></div>' : ''}</div>`
       : `<button type="button" class="nx" ${x.go}><span class="nx-ic ${x.cls}">${esc(x.ic)}</span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></button>`;
     const plan = P.length ? `<section class="h-plan"><div class="hp-h"><h2>我的志願</h2><button class="textbtn" type="button" data-tab="plan">全部 ${icon('chevR', 'sm')}</button></div><ol>${P.map((d, i) => `<li><button type="button" data-open="${d.c}"><span class="no num">${i + 1}</span><span class="nm-t"><small>${esc(schShort(d))}</small>${esc(d.n)}</span>${pillHTML(tierOf(d))}</button></li>`).join('')}</ol></section>` : '';
-    el.innerHTML = `<h1 class="sr">首頁</h1>${countdownHTML()}${sum}<section class="h-next"><h2>下一步</h2><div class="nxs">${steps.slice(0, 4).map(card).join('')}</div></section>${plan}
+    // (After the year's last date: said plainly until the next year's data is in; nothing of the person's goes.)
+    const over = todayISO() > TIMELINE[TIMELINE.length - 1][1] ? noteHTML('info', '<b>116 學年度的申請和分發都結束了。</b>下一屆的校系、門檻和日期，等新的招生簡章公布後更新；你存的資料都會留著。') : '';
+    el.innerHTML = `<h1 class="sr">首頁</h1>${over}${countdownHTML()}${sum}<section class="h-next"><h2>下一步</h2><div class="nxs">${steps.slice(0, 4).map(card).join('')}</div></section>${plan}
       <section class="h-feats"><h2>所有功能</h2><div class="feats">${FEATS.map(([ic, t, sub, attr]) => `<button type="button" class="feat" ${attr}>${icon(ic)}<b>${t}</b><small>${sub}</small></button>`).join('')}</div></section>`;
     if (has) bestStepLater(x => {
       const box = $('#hBoost');
@@ -2728,6 +2854,15 @@ loadAppData().then(D => {
     if (changed) window.scrollTo(0, 0);
   }
   function route() {
+    // Moved from the old address (jaypengx.github.io/Apply-116/, its page now only a forward): what was saved
+    // there comes along; on a device with nothing here yet it's simply taken, else the person chooses.
+    if (/^#moved=/.test(location.hash)) {
+      const code = location.hash.slice(7);
+      history.replaceState(null, '', location.pathname + location.search);
+      unpackState(code).then(s => (hasData(st) ? confirmImport(s) : (applyImported(s), toast('舊網址存的資料已經搬過來了'))), () => {});
+      route();
+      return;
+    }
     if (/^#import=/.test(location.hash)) {
       const code = location.hash.slice(8);
       history.replaceState(null, '', location.pathname + location.search);
@@ -2942,6 +3077,7 @@ loadAppData().then(D => {
     printPlan: () => { if (ui.tab !== 'plan') setTab('plan'); setTimeout(() => window.print(), 60); },
     exportState: () => download(`apply116-backup-${todayISO()}.json`, JSON.stringify(st, null, 1), 'application/json'),
     moveOpen: () => openMove(),
+    passOpen: () => side.open(),
     reportOpen: () => openReport(),
     repCopy: () => copyText(ui.repText, '已複製報告：可以貼給老師或 AI'),
     repDownload: () => download(`116選系報告-${todayISO()}.md`, ui.repText, 'text/markdown;charset=utf-8'),
@@ -3229,5 +3365,6 @@ loadAppData().then(D => {
   ui.tab = '';
   setTab(startTab, true);
   route();
+  side.start();
   window.__app = { D, st: () => st, evaluate: c => EV.get(c), evaluateUac: c => { ensureUac(); return UEV.get(c); }, ctx: () => cur(), render };
 });

@@ -1,6 +1,8 @@
 # 116 大學選系（申請＋分發）
 
-給 116 學年度（2027 年入學）大學「個人申請」和「分科測驗／分發入學」用的選系工具：同一個系，申請和分發兩條路各看得到。網址和 repo 名稱還是 `apply-116`。
+給 116 學年度（2027 年入學）大學「個人申請」和「分科測驗／分發入學」用的選系工具：同一個系，申請和分發兩條路各看得到。
+
+**網址：<https://jaypengx.com/apply/>**（不帶年份，每年沿用）。舊網址 `jaypengx.github.io/Apply-116/` 只剩轉址，會把那裡存的資料一起帶過來。repo 名稱還是 `apply-116`。
 
 ## 五個地方
 
@@ -78,7 +80,7 @@
 
 ### 我的
 
-最上面是工具：**時程與規則**、**換裝置／備份**、**完整報告**、**興趣測驗**。下面是成績：
+最上面是工具：**時程與規則**、**換裝置／備份**、**Orbit Pass**、**完整報告**、**興趣測驗**、**問題與建議**（寫信到 hello@jaypengx.com）。下面是成績：
 
 - **看落點用哪一份成績**：自己填的學測級分（或目標分數），或任何一次存下來的模考。每份成績一張卡，各科對齊排成一列、標出是哪一標。存一次新模考就會自動改用它；學測級分不會被模考蓋掉。
   - **沒考的科目到處都不列**：學測級分設為沒考的科目（例如數A），模考裡填了也不列出、不計算（翰林第一、二次數A、數B 同一份考卷，很多人兩格都填）。數A/數B 擇一的檢定，只寫你考的那科。
@@ -91,14 +93,19 @@
 - **模考進退步**：一張表，每科每次模考換算成學測級分比較（每次難度不同，原始級分不能直接比），附那次的標和整體變化；分數和排名走不同方向時會提醒（這次比較難或比較簡單）；每次模考各自的落點（各用各的五標）。
 - **時程與規則**：116 官方日程（含倒數）、一定要知道的規則、落點怎麼判斷、審查資料代碼表。
 
-### 離線、換裝置
+### 線上、離線、換裝置
 
-整個工具是**一個 HTML 檔**（約 1.8 MB，網路傳輸約 1.2 MB），資料全部內建，不用網路、不用安裝，手機和電腦都能用（考古題每份另外下載）。
+網頁本身是**一個 HTML 檔**（約 1.9 MB，網路傳輸約 1.2 MB），資料全部內建，打開以後不用網路也能用，手機和電腦都能用（考古題每份另外下載）。
 
-- 線上版：GitHub Pages（`docs/index.html`）
-- 離線版：下載 [`docs/index.html`](docs/index.html)，用瀏覽器打開就好。
+- 線上版：<https://jaypengx.com/apply/>。Orbit-Showcase 的部署（`.github/workflows/deploy.yml`）從這個 repo 的 main 拿 `docs/`，放到 jaypengx.com/apply/；它每小時看一次這裡的 main 有沒有新的，有就重新部署（`scripts/demo/stale.mjs`），所以推到 main 後白天約一小時內上線（最晚隔天早上）。
+- 舊網址：GitHub Pages 只部署 [`moved/index.html`](moved/index.html)，轉到新網址，並把那個瀏覽器存的資料放在 `#moved=` 帶過去（新網址那台還沒有資料就直接帶入，已經有就先問）。
+- 離線版：下載 [`docs/index.html`](docs/index.html)，用瀏覽器打開就好（沒有 Orbit Pass）。
 
-你的成績、收藏和志願只存在自己的瀏覽器（localStorage），沒有帳號、沒有伺服器。2.0 改版沿用同一份存檔，舊的志願、模考、錯題本都還在；舊連結（`#scores`、`#boost`、`#guide`、`#d=校系代碼`、`#import=`）也都還能用。**換裝置**（我的 → 換裝置／備份）：
+你的成績、收藏和志願存在自己的瀏覽器（localStorage）；不用帳號也能用全部功能。
+
+**Orbit Pass（可選）**：在 jaypengx.com/apply/ 的「我的 → Orbit Pass」登入，資料就存到你的 Orbit Pass，換裝置用同一個 Pass 登入就在。大學選系不是 Orbit 的一部分，Orbit 只負責登入和存資料：登入畫面在一個框裡打開 Orbit-Core 的 `site/connect/`（同一個網域），它用 Orbit 的套件登入、把資料加密後存到 Pass（`apply`），再交回這頁（`window.orbitSide`）。比較新的那份為準；一台已經有自己資料的裝置第一次遇到 Pass 上不同的資料時，會問要用哪一份。登出只讓那台不再同步，那台的資料留著。
+
+2.0 改版沿用同一份存檔，舊的志願、模考、錯題本都還在；舊連結（`#scores`、`#boost`、`#guide`、`#d=校系代碼`、`#import=`）也都還能用。**換裝置**（我的 → 換裝置／備份）：
 - **傳連結給自己**：資料壓縮後放在連結的 `#import=` 後面（瀏覽器不會把 # 後面送到伺服器），用 LINE、AirDrop、Email 傳給自己，在另一台打開會先列出帶進來的內容，確認後才取代。
 - **轉移碼**：同一段壓縮碼（一般幾百到一兩千字），在另一台貼上匯入。
 - **備份檔**：下載 JSON 檔，之後再選回來。
@@ -169,7 +176,7 @@
 pip install xlrd            # 只有重新解析官方 xls 時需要；也需要 poppler-utils (pdftotext)
 npm run data                # 官方原始檔 → data/official/*.json → build/app-data.json
 npm ci                      # esbuild（壓縮 JS、CSS）
-npm run build               # → dist/index.html 與 docs/index.html（單一檔案）
+npm run build               # → dist/index.html 與 docs/index.html（單一檔案，jaypengx.com/apply/ 上的就是 docs/）
 python3 scripts/font_digits.py bricolage.woff2   # 只有換數字字型時：Bricolage Grotesque 取 0–9 → src/vendor/digits.woff2（需要 fonttools、brotli）
 npm test                    # 邏輯與資料測試（node --test）
 npm run test:e2e            # 瀏覽器測試（Playwright Chromium；擋掉所有網路請求）
@@ -193,6 +200,16 @@ src/vendor/      tiny-inflate（MIT）：沒有 DecompressionStream 的舊瀏覽
 scripts/         資料處理（parse_official.py、fetch_uac.py、parse_uac.py、build_data.py、build.mjs；fetch_exams.py、parse_exams.py、mtef.py（MathType → MathML）是考古題；legacy/ 是 115 圖片判讀時的程式）
 tests/           單元、資料、瀏覽器測試
 ```
+
+## 每年更新（讓工具年年能用）
+
+網址不帶年份，每年在同一個網址換成新一屆的資料；大家存的資料（成績、模考、志願、收藏）沿用同一份存檔（`apply116-v1`），不用搬。一屆的最後一天（`TIMELINE` 的最後一個日期，116 是 2027/8/13 分發放榜）過後，首頁會寫「116 學年度的申請和分發都結束了」，直到換上新一屆的資料。換新一屆時：
+
+1. **官方資料**：甄選會新一屆的校系分則、一階篩選結果、分發的採計和最低錄取分數，放進 `data/raw/`，改 `scripts/parse_official.py`、`scripts/parse_uac.py`、`scripts/build_data.py` 裡的年份和檔名，跑 `npm run data`。`npm test` 的資料檢查會抓出欄位或數量不對的地方。
+2. **日程**：`src/app.js` 的 `TIMELINE` 和 `KEY_DATES`（學生手冊的日程）。
+3. **年份字樣**：`src/app.js`、`src/index.html` 裡寫著 116／115 的說明文字（標題、「115 最低」等）。
+4. **考古題**：`python3 scripts/fetch_exams.py` 和 `parse_exams.py` 加上新一年的學測、分科。
+5. `npm run build`、`npm test`、`npm run test:e2e`，推到 main。
 
 116 學測成績與五標 2027/2/25 公布後：在工具裡把「檢定用五標」改成 116（需要先把 116 五標加進 `data/raw/ceec115/p26.xls` 的新版並重跑 `npm run data`）。
 
