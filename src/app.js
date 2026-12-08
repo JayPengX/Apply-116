@@ -471,7 +471,7 @@ loadAppData().then(D => {
     const s = side.state;
     return !side.online ? 'away' : !s.in ? 'signin' : s.ai || '';
   }
-  const aiWhy = () => ({ away: 'Orbit AI 要在 jaypengx.com/apply/ 上用。', signin: '登入有 Orbit AI 的 Orbit Pass 就能用。' })[aiState()] || side.state.aiWhy || '';
+  const aiWhy = () => ({ away: 'Orbit AI 要在 jaypengx.com/apply/ 上用。', signin: '登入 Orbit Pass 就能用。' })[aiState()] || side.state.aiWhy || '';
   /** An Orbit AI button: its mark, and shown locked when this Pass can't use it (a tap says why). */
   const aiBtnHTML = (label, attrs, cls = '') => `<button type="button" class="btn ai-btn${cls ? ' ' + cls : ''}${['level', 'used', 'away'].includes(aiState()) ? ' locked' : ''}" ${attrs}>${icon('ai', 'sm')}<span>${label}</span></button>`;
   /** One ask. Signed out: the sign-in; locked: why. → its answer, or null (said in a toast). */
