@@ -421,6 +421,16 @@ test('分發 data: 3–5 subjects with at least one 分科, sane 115 cuts', () =
   assert.equal(ntu.r115.cut, 265.5);
   assert.deepEqual(ntu.th, [[{ k: '數A', t: '均標' }, { k: '數B', t: '均標' }]]);
 });
+test('去年門檻 ranks a 系 by where its hardest cut fell (前 x%), not by the average 級分 of its cuts', () => {
+  const at = c => D.depts.find(d => d.c === c);
+  // 師大晨光表演藝術 (國文10), 彰師數學 (…英文3、數學A12), 臺大中文 (社10、英10、國15)
+  const arts = at('002512'), math = at('023042'), chi = at('001012');
+  assert.ok(Math.abs(L.cutTop(chi, D.pct) - 2.2) < 0.1 && Math.abs(L.cutTop(math, D.pct) - 12.6) < 0.1 && Math.abs(L.cutTop(arts, D.pct) - 65.7) < 0.1,
+    [chi, math, arts].map(d => L.cutTop(d, D.pct)).join());
+  // the average 級分 put 表演藝術 (10.0) above 彰師數學 (7.25): one easy 英文3 stage dragged the average down
+  assert.deepEqual([arts, math, chi].sort((a, b) => L.cutTop(a, D.pct) - L.cutTop(b, D.pct)).map(d => d.c), ['001012', '023042', '002512']);
+  assert.equal(L.cutTop({ r115: { cut: [] } }, D.pct), null);
+});
 test('分發 selectivity reads the cut as a rank, so 臺大醫學系 ranks above a 系 with a low cut', () => {
   const med = U.depts.find(x => x.c === '0031'), low = U.depts.filter(x => x.r115 && x.r115.cut != null).sort((a, b) => a.r115.cut / a.use.length - b.r115.cut / b.use.length)[0];
   assert.ok(L.uacSelectivity(med, UT) > 95, String(L.uacSelectivity(med, UT)));

@@ -604,8 +604,19 @@
     return e.cmp.ratio;
   }
 
-  /** Average 級分 per subject of last year's binding (hardest-for-me) cut stage; a selectivity measure. */
-  function selectivity(d) {
+  /**
+   * How hard a 系 was to get into in 115: where its hardest 一階 cut fell among 115 考生 (前 x%, smaller = harder).
+   * A rank, not an average 級分, so a cut on one easy subject does not look harder than a cut on four.
+   */
+  function cutTop(d, pct) {
+    const r = d.r115;
+    if (!r || !r.cut) return null;
+    const tops = r.cut.filter(c => c.s && !c.apcs).map(c => topPercent(pct, c.s, c.v)).filter(x => x != null);
+    return tops.length ? Math.min(...tops) : null;
+  }
+
+  /** Average 級分 per subject of the 115 cuts: only to weigh 申請 against 分發 on the same 系 (pathVerdict). */
+  function avgCut(d) {
     const r = d.r115;
     if (!r || !r.cut || !r.cut.length) return null;
     const vals = r.cut.filter(c => c.s && !c.apcs).map(c => c.v / c.s.length);
@@ -817,7 +828,7 @@
     val, sumOf, checkThreshold, countAtOrAbove, topPercent, compareCuts, screenPlan, missingUse, stage1Groups, stage1Uses,
     screenSubjects, comboKey, comboRank, mockToTest,
     partsText, align116, compare116, screenChanges, unknownText, cutReason, flowText,
-    expected115, thresholdRisk, evaluate, chanceKey, selectivity, satShare, targets, conflicts, fmtDay,
+    expected115, thresholdRisk, evaluate, chanceKey, cutTop, avgCut, satShare, targets, conflicts, fmtDay,
     splitTop, reviewGroups, stage2Kind, stage2, hasInterview, hasWritten, noVisit,
     AST, AST_NAME, AST_FROM, UAC_SAFE, UAC_REACH, gsat60, topAt, atTop, estimateAst, scores60, evaluateUac, uacSelectivity,
   };
