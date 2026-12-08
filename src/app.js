@@ -2093,7 +2093,7 @@ loadAppData().then(D => {
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  // ------------------------------------------------------------------ the saved data as one short code: the Orbit Pass's copy, and the old address's #moved= link
+  // ------------------------------------------------------------------ the saved data as one short code: the Orbit Pass's copy
   const b64u = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = t => { const b = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const pipe = (u8, tf) => new Response(new Blob([u8]).stream().pipeThrough(tf)).arrayBuffer().then(x => new Uint8Array(x));
@@ -2121,23 +2121,6 @@ loadAppData().then(D => {
     return s;
   }
   const stateSummary = s => [`${(s.plan || []).length} 個志願`, `${(s.fav || []).length} 個收藏`, `${(s.mocks || []).length} 次模考`, SCORE_KEYS.some(k => s.scores && L.val(s.scores, k) != null) ? '學測級分' : '', (s.quiz || []).some(x => x) ? '興趣測驗' : '', (s.have || []).length ? '學習歷程勾選' : ''].filter(Boolean).join('、');
-  function applyImported(s) {
-    const theme = st.theme, paired = st.paired;
-    st = sanitize(s);
-    st.theme = theme;
-    st.paired = paired;
-    ui.mf = null; ui.shown = PAGE;
-    render();
-  }
-  /** What the old address saved, meeting data already here (#moved=): say what comes in and what it replaces first. */
-  function confirmImport(s) {
-    const dlg = $('#move'), body = $('#mvBody');
-    ui.pending = s;
-    body.innerHTML = `<p class="mv-q">要把舊網址存的資料搬過來嗎？</p><p class="sub">舊網址存的：${esc(stateSummary(s)) || '（空的）'}</p>
-      <p class="sub">這裡現在的（會被取代）：${esc(stateSummary(st)) || '（空的）'}</p>
-      <div class="mv-act"><button class="btn primary" type="button" data-act="moveApply">${icon('check', 'sm')}匯入並取代</button><button class="btn" type="button" data-act="moveCancel">取消</button></div>`;
-    if (!dlg.open) dlg.showModal();
-  }
   function csv() {
     const rows = [['志願', '校系代碼', '學校', '校系', '落點', '理由', '檢定', '116一階（115同科目最低）', '二階', '審查資料', '審查資料截止', '甄試日期', '放榜', '甄試費', '官方網址']];
     [...st.plan, ...st.fav.filter(c => !st.plan.includes(c))].forEach(c => {
@@ -2843,19 +2826,11 @@ loadAppData().then(D => {
     if (changed) window.scrollTo(0, 0);
   }
   function route() {
-    // Moved from the old address (jaypengx.github.io/Apply-116/, its page now only a forward): what was saved
-    // there comes along; on a device with nothing here yet it's simply taken, else the person chooses.
-    if (/^#moved=/.test(location.hash)) {
-      const code = location.hash.slice(7);
+    // (An old 換裝置 link or the old address's #moved=: links, codes, backup files and the old address's data are gone
+    // (Jay 12-08: "let it be fresh"); the Orbit Pass is how data goes with you.)
+    if (/^#(import|moved)=/.test(location.hash)) {
+      if (location.hash.startsWith('#import=')) toast('轉移連結已停用：換裝置請登入 Orbit Pass');
       history.replaceState(null, '', location.pathname + location.search);
-      unpackState(code).then(s => (hasData(st) ? confirmImport(s) : (applyImported(s), toast('舊網址存的資料已經搬過來了'))), () => {});
-      route();
-      return;
-    }
-    // (An old 換裝置 link: links, codes and backup files are gone; the Orbit Pass is how data goes with you.)
-    if (/^#import=/.test(location.hash)) {
-      history.replaceState(null, '', location.pathname + location.search);
-      toast('轉移連結已停用：換裝置請登入 Orbit Pass');
     }
     const m = /^#d=(\d{6})$/.exec(location.hash);
     if (m && BY_CODE[m[1]]) { if (!$('#detail').open || detailCode !== m[1]) openDetail(m[1], true); return; }
@@ -3069,7 +3044,6 @@ loadAppData().then(D => {
     repDownload: () => download(`116選系報告-${todayISO()}.md`, ui.repText, 'text/markdown;charset=utf-8'),
     repShare: () => navigator.share({ title: '116 大學選系報告', text: ui.repText }).catch(() => {}),
     repClose: () => $('#report').close(),
-    moveApply: () => { const s = ui.pending; ui.pending = null; $('#move').close(); if (s) { applyImported(s); toast('已搬過來'); } },
     moveCancel: () => { ui.pending = null; $('#move').close(); },
     tryReset: () => { ui.tryS = { ...cur().thS }; $$('#trySec .track').forEach(t => paintSlider(t, L.val(ui.tryS, t.dataset.try) || 0)); renderTry(); },
   };

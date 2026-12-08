@@ -2,7 +2,7 @@
 
 給 116 學年度（2027 年入學）大學「個人申請」和「分科測驗／分發入學」用的選系工具：同一個系，申請和分發兩條路各看得到。
 
-**網址：<https://jaypengx.com/apply/>**（不帶年份，每年沿用）。舊網址 `jaypengx.github.io/Apply-116/` 一打開就直接轉到新網址（不顯示任何頁面），那個瀏覽器存的資料也一起帶過來。repo 是 `JayPengX/Apply-116`。
+**網址：<https://jaypengx.com/apply/>**（不帶年份，每年沿用）。舊網址 `jaypengx.github.io/Apply-116/` 一打開就直接轉到新網址（不顯示任何頁面），新網址從頭開始，不帶舊網址存的資料。repo 是 `JayPengX/Apply-116`。
 
 ## 五個地方
 
@@ -98,7 +98,7 @@
 網頁本身是**一個 HTML 檔**（約 1.9 MB，網路傳輸約 1.2 MB），資料全部內建，打開以後不用網路也能用，手機和電腦都能用（考古題每份另外下載）。
 
 - 線上版：<https://jaypengx.com/apply/>。Orbit-Showcase 的部署（`.github/workflows/deploy.yml`）從這個 repo 的 main 拿 `docs/`，放到 jaypengx.com/apply/；它每小時看一次這裡的 main 有沒有新的，有就重新部署（`scripts/demo/stale.mjs`），所以推到 main 後白天約一小時內上線（最晚隔天早上）。
-- 舊網址：GitHub Pages 只部署 [`moved/index.html`](moved/index.html)，一打開就轉到新網址，不顯示任何頁面；那個瀏覽器存的資料放在 `#moved=` 後面一起帶過去（新網址那台還沒有資料就直接帶入，已經有就先問要不要取代）。校系連結（`#d=校系代碼`）也照樣帶過去。
+- 舊網址：GitHub Pages 只部署 [`moved/index.html`](moved/index.html)，一打開就轉到新網址，不顯示任何頁面，也不帶任何資料（新網址從頭開始）；只有校系連結（`#d=校系代碼`）照樣帶過去。以前轉址帶資料用的 `#moved=` 連結打開也不會帶入任何東西。
 - 離線版：下載 [`docs/index.html`](docs/index.html)，用瀏覽器打開就好（沒有 Orbit Pass，資料只在那個瀏覽器）。
 
 **存資料只有兩種：**
