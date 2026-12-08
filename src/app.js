@@ -762,10 +762,10 @@ loadAppData().then(D => {
     const N = new Map(qTerms.length ? list.map(d => { const h = normQ(`${d.isU ? uSch(d) : sch(d)} ${schShort(d)} ${d.n} ${d.c} ${d.g.join(' ')}`); return [d, qTerms.every(t => termHit(t, d, h)) ? 0 : 1]; }) : []);
     const nm = d => N.get(d) || 0;
     const by = {
-      chance: (a, b) => (ti(a) - ti(b)) || (nm(a) - nm(b)) || ((xSel(b) || 0) - (xSel(a) || 0)),
-      select: (a, b) => (xSel(b) || 0) - (xSel(a) || 0),
+      chance: (a, b) => (ti(a) - ti(b)) || (nm(a) - nm(b)) || hardFirst(a, b),
+      select: hardFirst,
       // no 115 門檻 → last
-      selectLow: (a, b) => (xSel(a) ?? 99) - (xSel(b) ?? 99),
+      selectLow: (a, b) => (xTop(b) ?? -1) - (xTop(a) ?? -1),
       sat: (a, b) => (b.sp ?? -1) - (a.sp ?? -1),
       satLow: (a, b) => (a.sp || 0) - (b.sp || 0),
       date: (a, b) => (((a.idays || [])[0] || '99') < ((b.idays || [])[0] || '99') ? -1 : ((a.idays || [])[0] || '99') > ((b.idays || [])[0] || '99') ? 1 : 0),
@@ -1108,7 +1108,7 @@ loadAppData().then(D => {
       // how well its 一階 subjects suit you: the 115 rank of your 級分 in each, weighted by how many of its 系 use it
       let w = 0, fit = 0;
       for (const [k, n] of Object.entries(use)) { const v = L.val(cur().S, k); const t = v == null ? 100 : L.topPercent(D.pct, [k], v); w += n; fit += n * (1 - (t ?? 100) / 100); }
-      const best = good.slice().sort((a, b) => (L.selectivity(b) || 0) - (L.selectivity(a) || 0)).slice(0, 2);
+      const best = good.slice().sort(hardFirst).slice(0, 2);
       const share = good.length / ds.length, match = w ? fit / w : 0;
       out.push({ g, n: ds.length, good: good.length, share, match, score: share + match, subjects, best, hol: st.hol.filter(h => HOL_G[h].includes(g)) });
     }
@@ -1397,9 +1397,11 @@ loadAppData().then(D => {
     const big = parts.filter(x => x.kind !== 'sat').sort((a, b) => b.p - a.p)[0];
     return [sat ? `學測 ${sat.p}%` : '不計學測', big ? `${shortItem(big.n)} ${big.p}%` : ''].filter(Boolean);
   }
+  /** Sorted by 去年門檻: the row says where its hardest 115 cut fell, so the order reads at a glance. */
+  const topFact = d => { const t = /^select/.test(st.f.sort) ? xTop(d) : null; return t == null ? '' : `門檻 ${fmtTop(t)}`; };
   function metaHTML(d) {
     // Weekdays live in the detail drawer; the row keeps dates short.
-    const facts = [['cal', daysText(d).replace(/\([一二三四五六日]\)/g, '')], ['pin', d.city], ['users', `名額 ${d.q}`]].filter(x => x[1]);
+    const facts = [['cal', daysText(d).replace(/\([一二三四五六日]\)/g, '')], ['pin', d.city], ['users', `名額 ${d.q}`], ['target', topFact(d)]].filter(x => x[1]);
     const s2 = L.stage2(d).length ? `<span class="rm-s2"><span class="lab">二階</span>${stage2Key(d).map(x => `<span class="pt${x === '不計學測' ? ' nosat' : ''}">${esc(x)}</span>`).join('')}</span>` : '';
     return `<div class="rm-facts">${facts.map(([ic, x]) => `<span>${icon(ic, 'xs')}${esc(x)}</span>`).join('')}${s2}</div>`;
   }
@@ -1464,7 +1466,7 @@ loadAppData().then(D => {
     }
     $('#list').innerHTML = h;
     // what each order means, in a few words under the menu
-    const SORT_NOTE = { chance: '穩過在前；同一級裡去年門檻高的在前', select: '去年門檻高的在前：越前面越熱門', selectLow: '去年門檻低的在前：越前面越好進', sat: '二階總成績裡學測佔比高的在前', satLow: '二階總成績裡學測佔比低的在前', date: '到校甄試早的在前', quota: '名額多的在前', code: '照甄選會校系代碼' };
+    const SORT_NOTE = { chance: '穩過在前；同一級裡難進的在前', select: '去年門檻排名前面的在前：越前面越難進', selectLow: '去年門檻排名後面的在前：越前面越好進', sat: '二階總成績裡學測佔比高的在前', satLow: '二階總成績裡學測佔比低的在前', date: '到校甄試早的在前', quota: '名額多的在前', code: '照甄選會校系代碼' };
     const sortName = SORT_NOTE[st.f.sort] || ($('#sort').selectedOptions[0] ? $('#sort').selectedOptions[0].textContent : '');
     const hidden = has ? TIERS.filter(t => !st.f.tiers.includes(t)) : [];
     const nUntaken = has && !st.f.untaken && st.f.path !== 'uac' ? baseFiltered('untaken').filter(d => usesUntaken(d) && st.f.tiers.includes(tierOf(d))).length : 0;
@@ -2072,10 +2074,10 @@ loadAppData().then(D => {
       // 其他選擇
       if (o.more) {
         const skip = new Set([...st.plan, ...st.fav]);
-        const pool = scope.filter(d => !skip.has(d.c)).sort((a, b) => (L.selectivity(b) || 0) - (L.selectivity(a) || 0));
-        const one = d => { const e = EV.get(d.c); return `- ${TL[e.tier]}｜${sch(d)} ${d.n}（${d.c}）｜${requirementParts(d).one}｜二階 ${partsLine(d)}`; };
+        const pool = scope.filter(d => !skip.has(d.c)).sort(hardFirst);
+        const one = d => { const e = EV.get(d.c); const t = xTop(d); return `- ${TL[e.tier]}｜${sch(d)} ${d.n}（${d.c}）｜${requirementParts(d).one}${t != null ? `｜115 門檻在考生${fmtTop(t)}` : ''}｜二階 ${partsLine(d)}`; };
         const good = pool.filter(d => isGood(tierOf(d))).slice(0, 15), reach = pool.filter(d => tierOf(d) === '衝').slice(0, 10);
-        push('## 其他可以考慮的校系（目前範圍，去年門檻高的在前）', '');
+        push('## 其他可以考慮的校系（目前範圍，難進的在前）', '');
         if (good.length) push('### 穩過、應該過', '', ...good.map(one), '');
         if (reach.length) push('### 邊緣（可以衝）', '', ...reach.map(one), '');
       }
@@ -2445,12 +2447,12 @@ loadAppData().then(D => {
       if (t1 && TIERS.indexOf(t1) < TIERS.indexOf(t0) && t1 !== '無資料') better.push([d, t0, t1]);
       if (t1 && TIERS.indexOf(t1) > TIERS.indexOf(t0) && t0 !== '無資料') worse.push([d, t0, t1]);
     }
-    better.sort((a, b) => (L.selectivity(b[0]) || 0) - (L.selectivity(a[0]) || 0));
+    better.sort((a, b) => hardFirst(a[0], b[0]));
     const W = out.clientWidth || 600;
     const same = JSON.stringify(SCORE_KEYS.map(k => L.val(S2, k))) === JSON.stringify(SCORE_KEYS.map(k => L.val(c.thS, k)));
     out.innerHTML = `<div class="cmpbars"><span>現在</span>${tierBarHTML(c0, scope.length, { small: true, width: W, label: '現在' })}<span>試算</span>${has2 ? tierBarHTML(c1, scope.length, { small: true, width: W, label: '試算' }) : '<span class="hint">試算成績都是沒考</span>'}</div>
       <div style="overflow-x:auto"><table class="cmptable"><thead><tr><th scope="col"><span class="sr">成績</span></th>${TIERS.map(t => `<th>${TL[t]}</th>`).join('')}</tr></thead><tbody><tr><td>現在</td>${TIERS.map(t => `<td>${c0[t] || 0}</td>`).join('')}</tr><tr><td>試算</td>${TIERS.map(t => { const a = c0[t] || 0, b = c1[t] || 0; const good = t === '穩' || t === '適中'; return `<td class="${b !== a ? ((b > a) === good ? 'up' : 'dn') : ''}">${has2 ? b : '—'}</td>`; }).join('')}</tr></tbody></table></div>
-      ${same ? '<p class="hint" style="margin-top:12px">拖曳上面的格子改級分，這裡會比較落點變化。</p>' : better.length ? `<h3 style="font-size:14.5px;margin-top:18px">變好的校系（${better.length}）</h3><ul class="better">${better.slice(0, 40).map(([d, a, b]) => `<li>${pillHTML(a)}<span class="arr">→</span>${pillHTML(b)}<a href="#d=${d.c}" data-open="${d.c}">${esc(sch(d))} ${nameHTML(d.n)}</a></li>`).join('')}</ul>${better.length > 40 ? '<p class="hint">只列前 40 個（依 115 門檻高到低）。</p>' : ''}` : `<p class="hint" style="margin-top:12px">沒有校系的落點變好${worse.length ? `，有 ${worse.length} 個變差` : ''}。</p>`}`;
+      ${same ? '<p class="hint" style="margin-top:12px">拖曳上面的格子改級分，這裡會比較落點變化。</p>' : better.length ? `<h3 style="font-size:14.5px;margin-top:18px">變好的校系（${better.length}）</h3><ul class="better">${better.slice(0, 40).map(([d, a, b]) => `<li>${pillHTML(a)}<span class="arr">→</span>${pillHTML(b)}<a href="#d=${d.c}" data-open="${d.c}">${esc(sch(d))} ${nameHTML(d.n)}</a></li>`).join('')}</ul>${better.length > 40 ? '<p class="hint">只列前 40 個（難進的在前）。</p>' : ''}` : `<p class="hint" style="margin-top:12px">沒有校系的落點變好${worse.length ? `，有 ${worse.length} 個變差` : ''}。</p>`}`;
   }
 
   // ------------------------------------------------------------------ 分科與分發
@@ -2497,7 +2499,7 @@ loadAppData().then(D => {
     const appGood = scope.filter(d => isGood(tA(d)));
     const appSet = new Set(appGood.map(d => d.c));
     const uGood = us.filter(d => isGood(tU(d)));
-    const sel = d => L.selectivity(d) || 0;
+    const sel = d => L.avgCut(d) || 0;
     const top = (xs, f) => { const v = xs.map(f).filter(x => x > 0).sort((a, b) => b - a).slice(0, 5); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
     const twin = d => (d.twin ? BY_CODE[d.twin] : null);
     const uOnly = uGood.filter(d => !twin(d) || !appSet.has(d.twin));
@@ -2507,7 +2509,7 @@ loadAppData().then(D => {
     return {
       app: appGood, uac: uGood, aOnly, uOnly,
       aTop: top(appGood, sel), uTop: top(uGood, d => (twin(d) ? sel(twin(d)) : 0)),
-      aBest: best(appGood, sel), uBest: best(uGood, d => L.uacSelectivity(d, UT) || 0),
+      aBest: appGood.slice().sort(hardFirst).slice(0, 3), uBest: best(uGood, d => L.uacSelectivity(d, UT) || 0),
     };
   }
   const hasAst = () => ASTK.some(k => UM[k]);
@@ -2549,11 +2551,14 @@ loadAppData().then(D => {
     // 分發-only 系組 join once there are scores to judge them
     return p === 'app' || !hasScores() ? A : A.concat(U.depts.filter(u => !u.twin && uPasses(u, false)));
   }
-  // 分發 selectivity on the 申請 scale (avg 級分 per subject), so mixed rows sort together
-  const uSel15 = u => { const x = L.uacSelectivity(u, UT); if (x == null) return null; for (let g = 15; g >= 1; g--) if (L.topPercent(D.pct, ['英'], g) >= 100 - x) return g; return 1; };
-  // how hard a 系 was in 115 does not depend on your scores: work it out once
-  const SEL = new Map();
-  const xSel = d => { if (!SEL.has(d)) SEL.set(d, d.isU ? uSel15(d) : L.selectivity(d)); return SEL.get(d); };
+  // How hard a 系 was in 115, as 前 x% of 115 考生 (smaller = harder); 分發 on the same scale. Not your scores: once.
+  const TOP = new Map();
+  const xTop = d => {
+    if (!TOP.has(d)) { const x = d.isU ? L.uacSelectivity(d, UT) : L.cutTop(d, D.pct); TOP.set(d, d.isU ? (x == null ? null : 100 - x) : x); }
+    return TOP.get(d);
+  };
+  // hardest to get into first; no 115 門檻 last
+  const hardFirst = (a, b) => (xTop(a) ?? 101) - (xTop(b) ?? 101);
   const uShort = e => (e.tier === '不符' ? (e.missing.length ? `要考${e.missing.map(uName).join('、')}` : '檢定沒過')
     : e.tier === '無資料' ? (e.arts ? '要考術科' : '沒有 115 分數')
       : `<span>你約 <b>${e.total.toFixed(0)}</b></span><span>115 最低 <b>${e.cut.toFixed(0)}</b></span>`);
@@ -2609,7 +2614,7 @@ loadAppData().then(D => {
       <div class="r-act"><span class="utag">${d.twin ? '分發' : '只有分發'}</span></div>
       <div class="r-cmp">${e ? verdict(t, head, more) : `<div class="rv-h">${head}</div>`}</div>
       <div class="ucs">${chips}</div>
-      <div class="r-meta"><span class="pt">分發 ${d.c}</span><span class="pt">${icon('users', 'sm')}名額 ${d.q ?? '—'}</span>${r && r.adm ? `<span class="pt">115 錄取 ${r.adm}</span>` : ''}${d.th.length ? `<span class="pt">${icon('shield', 'sm')}檢定 ${d.th.map(alts => alts.map(a => (a.k === '聽' ? `英聽${a.t}` : `${uAbbr(a.k)}${a.t.replace('標', '')}`)).join('或')).join('、')}</span>` : ''}</div>
+      <div class="r-meta"><span class="pt">分發 ${d.c}</span>${topFact(d) ? `<span class="pt">${icon('target', 'sm')}${topFact(d)}</span>` : ''}<span class="pt">${icon('users', 'sm')}名額 ${d.q ?? '—'}</span>${r && r.adm ? `<span class="pt">115 錄取 ${r.adm}</span>` : ''}${d.th.length ? `<span class="pt">${icon('shield', 'sm')}檢定 ${d.th.map(alts => alts.map(a => (a.k === '聽' ? `英聽${a.t}` : `${uAbbr(a.k)}${a.t.replace('標', '')}`)).join('或')).join('、')}</span>` : ''}</div>
       ${d.note ? `<details class="unote"><summary>選系說明</summary><p>${esc(d.note)}</p></details>` : ''}</li>`;
   }
   /** In a 申請 系's detail: the same 系 in 分發, with your 分發 落點. */
@@ -3191,7 +3196,7 @@ loadAppData().then(D => {
         st.f = { ...st.f, groups: [ds.gx], list: 'all', tiers: ['穩', '適中'], sort: 'select' };
         ui.shown = PAGE;
         setTab('explore');
-        toast(`${ds.gx}學群裡${GOOD}的系，去年門檻高的在前`);
+        toast(`${ds.gx}學群裡${GOOD}的系，難進的在前`);
         return;
       }
       if (ds.have) { toggle(st.have, ds.have); render(); return; }
