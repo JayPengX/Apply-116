@@ -6,23 +6,10 @@
 <link rel="canonical" href="https://jaypengx.com/apply/">
 <title>大學選系</title>
 <script>
-// The old address (jaypengx.github.io/Apply-116/): straight on to https://jaypengx.com/apply/, nothing shown
-// (Jay 12-08: "redirect the GitHub link immediately no need a page"). What this browser saved here goes along in
-// the link, at once (#moved=j + base64url(JSON), the code the tool reads; theme left behind); else a 校系's link (#d=) is kept.
-(function () {
-  var to = 'https://jaypengx.com/apply/', hash = '';
-  try {
-    var saved = JSON.parse(localStorage.getItem('apply116-v1'));
-    if (saved && saved.v === 1) {
-      delete saved.theme;
-      var u8 = new TextEncoder().encode(JSON.stringify(saved)), b = '';
-      for (var i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-      hash = '#moved=j' + btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-  } catch (e) {}
-  if (!hash && /^#d=\d{6}$/.test(location.hash)) hash = location.hash;
-  location.replace(to + hash);
-})();
+// The old address (jaypengx.github.io/Apply-116/): straight on to https://jaypengx.com/apply/, nothing shown and
+// nothing carried (Jay 12-08: "redirect the GitHub link immediately no need a page"; "remove the GitHub link auto
+// move, let it be fresh"). Only a 校系's link (#d=) goes along.
+location.replace('https://jaypengx.com/apply/' + (/^#d=\d{6}$/.test(location.hash) ? location.hash : ''));
 </script>
 <noscript><meta http-equiv="refresh" content="0;url=https://jaypengx.com/apply/"></noscript>
 </head>

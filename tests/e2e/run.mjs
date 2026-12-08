@@ -554,8 +554,8 @@ try {
     await ctx.close();
   }
 
-  // Jay 12-08: the tool moved to jaypengx.com/apply/; the old address only forwards, with what was saved there.
-  console.log('the old address forwards, with what was saved there');
+  // Jay 12-08: the tool moved to jaypengx.com/apply/; the old address only forwards, nothing carried ("let it be fresh").
+  console.log('the old address forwards, fresh');
   {
     const { readFileSync } = await import('node:fs');
     const ctx = await browser.newContext(devices['iPhone 13']);
@@ -572,20 +572,24 @@ try {
     await page.addInitScript(() => {
       if (location.host === 'jaypengx.github.io' && !sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
-        localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '13', 英: '12' }, plan: ['001012', '001022'], fav: ['001032'], theme: 'dark' }));
+        localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '13', 英: '12' }, plan: ['001012', '001022'], fav: ['001032'] }));
       }
     });
     await page.goto('https://jaypengx.github.io/Apply-116/');
     await page.waitForURL(/^https:\/\/jaypengx\.com\/apply\/$/);
-    await page.waitForFunction(() => window.__app && window.__app.st().plan.length === 2);
-    const got = await page.evaluate(() => ({ s: window.__app.st().scores.國, f: window.__app.st().fav.join(), hash: location.hash }));
-    ok(got.s === '13' && got.f === '001032' && got.hash === '', 'a fresh device at the new address takes what the old one saved, and the link is cleared');
-    // Someone who already has their own data here is asked first.
-    await page.evaluate(() => { window.__app.st().plan = ['001042']; window.__app.render(); });
-    await page.waitForTimeout(300);
-    await page.goto('https://jaypengx.github.io/Apply-116/');
-    await page.waitForSelector('[data-act="moveApply"]');
-    ok((await page.evaluate(() => window.__app.st().plan.join())) === '001042', 'a device with its own data here is asked before anything is replaced');
+    await page.waitForFunction(() => window.__app);
+    const got = await page.evaluate(() => ({ p: window.__app.st().plan.length, f: window.__app.st().fav.length, s: window.__app.st().scores.國 || '' }));
+    ok(got.p === 0 && got.f === 0 && got.s === '', 'the old address sends you on with nothing carried: ' + JSON.stringify(got));
+    // An old #moved= link (a forward cached from before) brings nothing in either, and is cleared.
+    const old = 'j' + Buffer.from(JSON.stringify({ v: 1, plan: ['001012'] })).toString('base64url');
+    await page.goto('https://jaypengx.com/apply/#moved=' + old);
+    await page.waitForFunction(() => window.__app && location.hash === '');
+    ok((await page.evaluate(() => window.__app.st().plan.length)) === 0 && !(await page.locator('#move[open]').count()), 'an old #moved= link imports nothing and asks nothing');
+    // A 校系's link still opens that 校系.
+    await page.goto('https://jaypengx.github.io/Apply-116/#d=001012');
+    await page.waitForURL(/^https:\/\/jaypengx\.com\/apply\/#d=001012$/);
+    await page.waitForSelector('#detail[open]');
+    ok(true, 'a 校系 link at the old address opens that 校系 at the new one');
     ok(errors.length === 0, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }
