@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 
@@ -85,6 +85,22 @@ try {
     await page.waitForSelector('#home .ob .track');
     ok(Date.now() - t0 < 5000, `loads in ${Date.now() - t0} ms`);
     ok((await page.locator('#home .ob .track').count()) === 6, 'first visit opens 首頁 on the three steps, scores on an answer card');
+    // its own icon and share cards: every file the head points to is there, at the size it says (a phone's home screen, a chat's link preview)
+    const head = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')].map(l => l.getAttribute('href')),
+      og: [...document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]')].map(m => [m.getAttribute('property') || m.getAttribute('name'), m.getAttribute('content')]),
+    }));
+    const PUB = 'https://jaypengx.com/apply/';
+    const local = u => join(root, 'dist', u.replace(PUB, '').split('?')[0]);
+    const pngSize = f => { const b = readFileSync(f); return b.toString('ascii', 1, 4) === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; };
+    const jpgSize = f => { const b = readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + n; } return null; };
+    const man = JSON.parse(readFileSync(local('manifest.webmanifest'), 'utf8'));
+    const ogImg = head.og.find(([k]) => k === 'og:image')[1];
+    ok(head.links.length >= 3 && head.links.every(h => existsSync(local(h)))
+      && String(pngSize(local('icons/apple-touch-icon.png'))) === '180,180'
+      && man.display === 'standalone' && man.icons.every(i => String(pngSize(local(i.src))) === i.sizes.replace('x', ','))
+      && ogImg.startsWith(PUB + 'share/og.jpg?v=') && String(jpgSize(local(ogImg))) === '1200,630'
+      && head.og.every(([, u]) => existsSync(local(u))), `大學選系 has its icon, home-screen manifest and share cards, each file there at its size (${head.links.length} links, ${head.og.length} images)`);
     await page.click('#home [data-act="obDone"]');
     ok((await page.locator('#home .h-sum.empty').count()) === 1 && (await page.evaluate(() => window.__app.st().ob)) === 1, '略過 leaves the steps for good; 首頁 asks for scores');
     await go(page, 'explore');
@@ -234,9 +250,16 @@ try {
     ok((await page.locator('#tabs [data-plancount]').innerText()) === '6/6', 'plan survives reload (and the page reopens on the plan tab)');
     // 完整報告: one text with scores, 落點, each 志願's stages and what is missing, for a teacher or a parent
     await page.click('#plan [data-act="reportOpen"]');
-    await page.waitForSelector('#report .rp-text');
+    await page.waitForSelector('#report .rp-text', { state: 'attached' });
     const rep = await page.inputValue('#report .rp-text');
     ok(!rep.includes('AI') && rep.includes('## 成績') && rep.includes('## 我的志願') && (rep.match(/^### [1-6]\. /gm) || []).length === 6 && rep.includes('115 最低'), `完整報告 has scores and all 6 志願 with their 115 cuts, no AI prompt (${rep.length} 字)`);
+    // the report is a page to look at, not a wall of text: what to do next first, each 志願 drawn as a card, and it says where it came from
+    const rp = await page.evaluate(() => {
+      const r = document.querySelector('#report .rp-page');
+      return { cards: r.querySelectorAll('.rp-list > .row').length, next: r.querySelectorAll('.rp-top .checks li').length, qr: !!r.querySelector('.rp-foot .rp-qr svg rect, .rp-foot .rp-qr svg path'), brand: /大學選系/.test(r.querySelector('.rp-brand').textContent), foot: /jaypengx\.com\/apply/.test(r.querySelector('.rp-foot').textContent), rawOpen: document.querySelector('#report .rp-raw').open };
+    });
+    ok(rp.cards === 6 && rp.next >= 2 && rp.qr && rp.brand && rp.foot && !rp.rawOpen, `完整報告 opens as cards with 接下來, the brand and a QR to the tool; the plain text stays folded (${JSON.stringify(rp)})`);
+    ok(/^## 重點/m.test(rep) && /^### 接下來/m.test(rep) && /^1\. /m.test(rep) && (rep.match(/^- 多難進：115 最難的一關在考生前 [\d.]+%/gm) || []).length >= 5 && /^> 用「大學選系」做你自己的報告：https:\/\/jaypengx\.com\/apply\//m.test(rep), '完整報告 text starts with 重點 and numbered next steps, says how hard each 志願 is (前 x%) and ends with a link to the tool');
     await page.click('#report [data-act="repClose"]');
     // 我的學習歷程 (準備清單): tick what you have, each 志願 says what is still missing
     await page.click('#plan [data-pt="prep"]');
@@ -755,12 +778,15 @@ try {
     await page.click('#exam [data-xact="home"]');
     // 升學顧問 from 我的
     await go(page, 'scores');
+    // 加到主畫面 only when asked: a browser without its own install prompt is told how
+    await page.click('#scores [data-act="install"]');
+    ok(/加到主畫面|加入主畫面/.test(await page.locator('#toast').innerText()), '加到主畫面 in 我的 says how to add it (never asked unprompted)');
     await page.click('#scores [data-act="advOpen"]');
     await page.waitForSelector('#advisor[open] .adv-starts');
     await page.click('#advisor [data-ask="幫我檢查 6 個志願"]');
     await page.waitForSelector('#advisor .adv-a');
     const ask = await page.evaluate(() => window.__calls[1]);
-    ok(ask.feature === 'apply-ask' && /## 成績/.test(ask.input.facts) && /001012/.test(ask.input.facts) && ask.input.facts.length <= 9000 && !/https?:\/\//.test(ask.input.facts) && /^\d{4}-\d{2}-\d{2}$/.test(ask.input.today), '升學顧問 reads the report (no links, within 9,000 characters) and today');
+    ok(ask.feature === 'apply-ask' && /## 重點/.test(ask.input.facts) && /### 接下來/.test(ask.input.facts) && /## 成績/.test(ask.input.facts) && /001012/.test(ask.input.facts) && ask.input.facts.length <= 9000 && !/https?:\/\//.test(ask.input.facts) && /^\d{4}-\d{2}-\d{2}$/.test(ask.input.today), '升學顧問 reads the report with its 重點 and next steps (no links, within 9,000 characters) and today');
     ok(/邊緣/.test(await page.locator('#advisor .adv-a').innerText()) && (await page.locator('#advisor .adv-a [data-open]').count()) === 1, 'its answer shows, with the 校系 it names as a tap');
     await page.fill('#advQ', '那第 2 個呢？');
     await page.press('#advQ', 'Enter');
@@ -773,7 +799,7 @@ try {
     await page.evaluate(() => { document.querySelector('#detail').close(); document.querySelector('#advisor').close(); });
     // the report is for people now
     await page.click('#scores [data-act="reportOpen"]');
-    await page.waitForSelector('#report .rp-text');
+    await page.waitForSelector('#report .rp-text', { state: 'attached' });
     const rep = await page.locator('#report').innerText() + await page.inputValue('#report .rp-text');
     ok(!/ChatGPT|給 AI|貼給 AI/.test(rep) && (await page.locator('#report [data-rep="ai"]').count()) === 0, 'the 完整報告 has no AI prompt or AI wording');
     ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
