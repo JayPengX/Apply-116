@@ -46,6 +46,7 @@
   --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --bar-h:56px;
+  --q-ai:#5856d6; --q-ai-2:#8b7cf6; --q-ai-bg:#efeefe;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -63,7 +64,7 @@
     --t6:#9c82f0; --t6-on:#0b0f14; --t6-bg:#241d3a;
     --heat:#2fa463; --scrim:rgba(0,0,0,.6);
     --k-rev:#9a9a9a; --k-exam:#4a4a4a;
-    --hero-bg:#1a1a1a; --hero-fg:#f2f2f2; --hero-line:#2a2a2a;
+    --hero-bg:#1a1a1a; --hero-fg:#f2f2f2; --hero-line:#2a2a2a; --q-ai:#a5b4fc; --q-ai-2:#c4b5fd; --q-ai-bg:#1d1b33;
     --shadow-1:none; --shadow-2:0 18px 48px rgba(0,0,0,.55);
     color-scheme:dark;
   }
@@ -82,7 +83,7 @@
   --t6:#9c82f0; --t6-on:#0b0f14; --t6-bg:#241d3a;
   --heat:#2fa463; --scrim:rgba(0,0,0,.6);
   --k-rev:#9a9a9a; --k-exam:#4a4a4a;
-  --hero-bg:#1a1a1a; --hero-fg:#f2f2f2; --hero-line:#2a2a2a;
+  --hero-bg:#1a1a1a; --hero-fg:#f2f2f2; --hero-line:#2a2a2a; --q-ai:#a5b4fc; --q-ai-2:#c4b5fd; --q-ai-bg:#1d1b33;
   --shadow-1:none; --shadow-2:0 18px 48px rgba(0,0,0,.55);
   color-scheme:dark;
 }
@@ -850,8 +851,11 @@ details.fold>summary:hover{color:var(--text)}
 
 /* ---------- shared scope (我的成績, 怎麼進步): 找校系's filters */
 .scopebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
-.sb-f{flex-basis:100%;margin:0;font-size:13px;color:var(--text-2);line-height:1.55}
-.sb-f small{display:block;font-size:12px;color:var(--text-3)}
+.sb-f{flex-basis:100%;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.sb-f .chip{max-width:100%}
+.sb-clear{background:var(--ink);border-color:var(--ink);color:var(--on-ink);font-weight:600}
+.sb-clear span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-clear .i{flex:none}
 .result-card .pathbar{margin-bottom:10px}
 .heat .hs-m{display:block;margin-top:2px}
 
@@ -900,7 +904,7 @@ p,li,dd,td,.hint,.sub,.step-d,.rv-h,.rv-v,.rv-note,.ctx-note,.sc-sub,.long,.s2le
 .hero .eyebrow{display:inline-flex;align-items:center;gap:6px}
 
 /* school monograms */
-.sbadge{--sb-bg:oklch(.945 .035 var(--sh));--sb-fg:oklch(.42 .1 var(--sh));display:inline-grid;place-items:center;width:40px;height:40px;border-radius:11px;background:var(--sb-bg);color:var(--sb-fg);font-size:14px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;white-space:nowrap;user-select:none}
+.sbadge{--sb-bg:oklch(.945 .035 var(--sh));--sb-fg:oklch(.42 .1 var(--sh));display:inline-grid;place-items:center;width:40px;height:40px;border-radius:11px;background:var(--sb-bg);color:var(--sb-fg);font-size:14px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;white-space:nowrap;user-select:none;padding:0;border:0;gap:0;min-height:0}
 .sbadge.s3{font-size:11.5px;letter-spacing:0}
 .sbadge.lg{width:48px;height:48px;font-size:16.5px;border-radius:13px}
 .sbadge.lg.s3{font-size:13.5px}
@@ -1921,3 +1925,65 @@ html.pass-open{overflow:hidden}
 .op-pick b{color:var(--text);font-size:14px}
 .op-act .btn{flex:1 1 0}
 .btn.op-primary{background:#5e5ce6;border-color:#5e5ce6;color:#fff}
+
+/* Orbit AI (its mark and colours, Orbit-Core kit): 非選擇題批改 and 升學顧問. */
+.ai-btn .i{stroke:none}
+.ai-btn.locked{opacity:.6}
+.tool.ai-tool .i{background:var(--q-ai-bg)}
+.tool.wide{grid-column:1/-1}
+.tool.ai-tool{box-shadow:var(--shadow-1),0 0 0 1px color-mix(in srgb,var(--q-ai) 30%,transparent)}
+.xai{margin-top:12px;padding:14px;border-radius:16px;background:var(--q-ai-bg);display:flex;flex-direction:column;gap:8px}
+.xai-h{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
+.xai-h .i{width:20px;height:20px}
+.xai-s{margin-left:auto;font-size:15px;color:var(--text)}
+.xai-s b{font-size:24px;font-variant-numeric:tabular-nums}
+.xai p{margin:0;font-size:14.5px;line-height:1.6}
+.xai ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.xai li{display:flex;gap:8px;font-size:14px;align-items:baseline}
+.xai li span{flex:1}
+.xai li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.xai li.lost b{color:var(--bad)}
+.xai .fix{padding-top:8px;border-top:1px solid color-mix(in srgb,var(--q-ai) 25%,transparent)}
+.xai .fix small{display:block;color:var(--text-3);font-size:12px;margin-bottom:2px}
+.xai-note{font-size:12px;color:var(--text-3)}
+.ai-busy{display:inline-flex;align-items:center;gap:8px;color:var(--text-3);font-size:13.5px}
+.ai-busy .i{animation:aispin 1.4s linear infinite}
+@keyframes aispin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ai-busy .i{animation:none}}
+#advisor .sheet-b{display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
+.adv-log{display:flex;flex-direction:column;gap:12px}
+.adv-q{align-self:flex-end;max-width:85%;background:var(--surface-3);border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:14.5px;white-space:pre-wrap}
+.adv-a{display:flex;flex-direction:column;gap:8px}
+.adv-a .txt{font-size:15px;line-height:1.7;white-space:pre-wrap}
+.adv-a .chips{display:flex;flex-wrap:wrap;gap:6px}
+.adv-a .chip{max-width:100%}
+.adv-a .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adv-intro{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--text-2);line-height:1.6}
+.adv-intro .i{width:28px;height:28px;flex:none}
+.adv-starts{display:flex;flex-wrap:wrap;gap:8px}
+.adv-form{display:flex;gap:8px;align-items:flex-end;padding:10px max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));border-top:1px solid var(--line)}
+.adv-form textarea{flex:1;min-height:44px;max-height:120px;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;background:var(--surface);color:var(--text)}
+.adv-form .btn{min-height:44px}
+.adv-lock{font-size:13.5px;color:var(--text-2);margin:0}
+
+/* 最值得補強 (Jay 12-08: "hard to read"): the step big, its effect as two numbers, short lines, a ranked list. */
+.boost-hero{gap:14px}
+.boost-hero h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:22px}
+.boost-hero .bh-step{font-size:30px;font-weight:800;color:var(--hl)}
+.boost-hero h2 small{font-size:15px;opacity:.75;font-weight:600}
+.boost-hero .bh-scale{font-size:13px;opacity:.65;margin-top:-8px}
+.bh-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.bh-stats div{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,currentColor 9%,transparent)}
+.bh-stats b{font-size:28px;line-height:1.1}
+.bh-stats span{font-size:13px;opacity:.8}
+.bh-notes{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14.5px;opacity:.88}
+.bh-notes li{display:flex;gap:8px;align-items:baseline}
+.bh-notes li::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;transform:translateY(-3px)}
+.bh-alts p{font-size:12.5px;font-weight:700;letter-spacing:.06em;opacity:.6;margin:0 0 6px}
+.bh-alts ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bh-alts li{display:grid;grid-template-columns:4.2em 4.6em minmax(0,1fr) auto;align-items:center;gap:10px;font-size:14px}
+.bh-alts .ba-s{font-weight:700;white-space:nowrap}
+.bh-alts .ba-step{opacity:.8;white-space:nowrap}
+.bh-alts .ba-bar{height:6px;border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent);overflow:hidden}
+.bh-alts .ba-bar i{display:block;height:100%;border-radius:3px;background:currentColor;opacity:.75}
+.bh-alts b{white-space:nowrap;text-align:right;min-width:3.6em}

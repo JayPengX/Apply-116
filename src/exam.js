@@ -2,7 +2,7 @@
  * Papers are loaded on demand from exams/<id>.js (window.examLoaded), so the main page stays small. */
 window.ExamUI = function (ctx) {
   'use strict';
-  const { $, esc, icon, toast, copyText, getState, save } = ctx;
+  const { $, esc, icon, toast, getState, save } = ctx;
   const INDEX = window.EXAM_INDEX || [];
   const KIND = { gsat: '學測', ast: '分科' };
   const SUBJ_ORDER = ['國綜', '英文', '數學A', '數學B', '社會', '自然', '數學甲', '數學乙', '歷史', '地理', '公民與社會', '物理', '化學', '生物'];
@@ -132,6 +132,28 @@ window.ExamUI = function (ctx) {
   }
   const qOf = ([id, n]) => { const d = cache[id]; return d ? [d, d.qs.find(q => q.n === n)] : [null, null]; };
 
+  /** A finished run's score (a 非選擇題 counts once it has one), as 交卷 counts it. */
+  function total(s) {
+    let got = 0, max = 0, nAns = 0, nRight = 0;
+    for (const k of s.qs) {
+      const [, q] = qOf(k), a = s.a[k.join('#')];
+      if (!q || q.type === 'open' && !(a && a.ai != null)) continue;
+      const did = answered(a);
+      if (did) nAns++;
+      if (did && isRight(q, a)) nRight++;
+      if (s.mode === 'practice' && !did) continue;
+      const v = score(q, a);
+      if (v != null) { got += v; max += q.pts; }
+    }
+    return { got: Math.round(got * 100) / 100, max: Math.round(max * 100) / 100, nAns, nRight };
+  }
+  /** A score given after 交卷 (Orbit AI's or one's own) counts in the result and the paper's last mock. */
+  function recount(s) {
+    if (!s.done) return;
+    Object.assign(s, total(s));
+    const h = s.pid && s.mode === 'full' && ex().hist[s.pid];
+    if (h && h[0]) Object.assign(h[0], { g: s.got, m: s.max });
+  }
   function submit() {
     const s = sess();
     if (!s || s.done) return;
@@ -219,9 +241,9 @@ window.ExamUI = function (ctx) {
         ${catChips(ui.qs)}</div>
         <button class="btn primary xq-go" type="button" data-xact="quick">${icon('pencil', 'sm')}開始 ${esc(short(ui.qs))}${ui.cat ? '・' + esc(ui.cat) : ''} ${ui.qn || 10} 題</button></section>
       <section class="sec xq-more"><button class="xq-wrong" type="button" data-xact="wrong" ${e.wrong.length ? '' : 'disabled'}><span>${icon('reset', 'sm')}<b>錯題本</b><small>${e.wrong.length ? '答錯的題目自動收進來，答對就移出' : '答錯的題目會自動收進來'}</small></span><b class="num">${e.wrong.length}</b></button>
-        <label class="fcheck"><input type="checkbox" id="xOpen" ${e.open ? 'checked' : ''}> 整份考卷包含非選擇題（作答後複製給 AI 批改）</label></section>
+        <label class="fcheck"><input type="checkbox" id="xOpen" ${e.open ? 'checked' : ''}> 整份考卷包含非選擇題（Orbit AI 照評分原則批改）</label></section>
       ${kinds || '<p class="hint">考古題資料還沒有放上來。</p>'}
-      <p class="hint xp-src">試題、答案和評分原則：財團法人大學入學考試中心基金會（ceec.edu.tw），著作權屬大考中心，本站非營利使用並註明出處。圖表較多的題目直接用官方試卷的截圖。非選擇題沒有自動批改。</p>`;
+      <p class="hint xp-src">試題、答案和評分原則：財團法人大學入學考試中心基金會（ceec.edu.tw），著作權屬大考中心，本站非營利使用並註明出處。圖表較多的題目直接用官方試卷的截圖。非選擇題由 Orbit AI 照大考中心的評分原則批改（要登入有 Orbit AI 的 Orbit Pass），也可以自己對照評分原則給分。</p>`;
   }
 
   /** Categories of a subject's questions (社會 → 歷史／地理／公民, 自然 → 物理…, 數學 → 單元, 英文 → 題型), from the index. */
@@ -262,13 +284,76 @@ window.ExamUI = function (ctx) {
     return `<div class="xcells">${cells}</div>${pad}<p class="hint">每一格填一個數字或符號（－、±），格子的位置看題目裡的方框。</p>`;
   }
 
-  function openHTML(d, q, a, show) {
+  /** 大考中心's 評分原則 for a 非選擇題: its own part, or the paper's whole text when the part was cut short
+   *  (a page break in the PDF: 45 of 386 parts end at 「二、評分原則：」). */
+  function rubricOf(d, q) {
+    const r = String(q.rubric || '').trim();
+    return r && !/評分原則[：:]?\s*$/.test(r) && !/^\d+、/.test(r) ? r : String(d.rubric || r);
+  }
+  /** Orbit AI's marking of one answer: the score, each part of the guide given or not, why, and what full marks need. */
+  function gradeHTML(fb) {
+    if (!fb || fb.score == null) return '';
+    const full = fb.score >= fb.pts;
+    return `<div class="xai" aria-live="polite"><div class="xai-h">${icon('ai')}<span>Orbit AI 照評分原則批改</span><span class="xai-s"><b>${fb.score}</b>／${fb.pts} 分</span></div>
+      ${fb.points && fb.points.length > 1 ? `<ul>${fb.points.map(p => `<li class="${p.got < p.max ? 'lost' : ''}"><span>${esc(p.need)}</span><b>${p.got}／${p.max}</b></li>`).join('')}</ul>` : ''}
+      <p>${esc(fb.why)}</p>
+      ${!full && fb.fix ? `<p class="fix"><small>怎麼拿滿分</small>${esc(fb.fix)}</p>` : ''}
+      <p class="xai-note">AI 批改可能有誤差，對照下面的評分原則看。</p></div>`;
+  }
+  function openHTML(d, q, a, show, mock) {
     const v = a && typeof a === 'object' ? a : {};
-    return `<div class="xopen"><label class="xo-in"><span>你的作答（可以先寫在紙上，這裡只是方便貼給 AI）</span><textarea id="xText" rows="5" ${show ? 'readonly' : ''}>${esc(v.text || '')}</textarea></label>
-      <div class="mv-act"><button class="btn sm primary" type="button" data-xact="ai">${icon('copy', 'sm')}複製題目、評分原則和作答給 AI</button></div>
-      <label class="xo-in sm"><span>AI 給的分數（0–${q.pts} 分，可以不填）</span><input id="xAi" type="number" inputmode="decimal" min="0" max="${q.pts}" step="0.5" value="${v.ai != null ? esc(v.ai) : ''}" ${show ? 'readonly' : ''}></label>
-      <p class="hint">貼到 ChatGPT、Claude、Gemini 等，請它照大考中心的評分原則打分數，再把分數填回來。不想做非選擇題可以直接跳過。</p>
-      ${show && q.rubric ? `<details class="fold"><summary>${icon('chevR', 'sm')}評分原則</summary><div class="long">${esc(q.rubric)}</div></details>` : ''}</div>`;
+    const k = ui.grading, busy = k && k === qKey(d, q);
+    // (A mock exam is marked after 交卷, like the real one.)
+    const grade = mock ? '' : busy ? `<p class="ai-busy">${icon('ai', 'sm')}批改中…</p>` : ctx.ai.btn(v.fb ? '重新批改' : 'AI 批改', 'data-xact="grade"', 'sm' + (v.fb ? '' : ' primary'));
+    const rub = rubricOf(d, q);
+    return `<div class="xopen"><label class="xo-in"><span>你的作答</span><textarea id="xText" rows="5" ${show ? 'readonly' : ''}>${esc(v.text || '')}</textarea></label>
+      ${grade ? `<div class="mv-act">${grade}</div>` : ''}
+      ${gradeHTML(v.fb)}
+      <label class="xo-in sm"><span>得分（0–${q.pts} 分${v.fb ? '，AI 批改的，可以改' : '，可以自己對照評分原則填'}）</span><input id="xAi" type="number" inputmode="decimal" min="0" max="${q.pts}" step="0.5" value="${v.ai != null ? esc(v.ai) : ''}"></label>
+      ${mock ? '<p class="hint">交卷後可以用 Orbit AI 批改，或自己對照評分原則給分。不想做非選擇題可以直接跳過。</p>' : ''}
+      ${(show || v.fb) && rub ? `<details class="fold"><summary>${icon('chevR', 'sm')}評分原則</summary><div class="long">${esc(rub)}</div></details>` : ''}</div>`;
+  }
+
+  // ---------------------------------------------------------------- Orbit AI marks a 非選擇題 (Orbit-Core apply-ai.js 'apply-grade')
+  const plainOf = h => String(h || '').replace(/<math[\s\S]*?<\/math>/g, m => m.replace(/<[^>]+>/g, '')).replace(/<br\s*\/?>|<\/p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+  /** A question's pictures (its cropped page, or figures in it and its passage): at most 2, as base64 for the AI. */
+  async function picturesOf(d, q) {
+    const g = q.g != null ? d.items[q.g] : null;
+    const srcs = [...(q.img || []), ...(g && g.img || [])];
+    for (const h of [q.html, g && g.html]) for (const m of String(h || '').matchAll(/<img[^>]+src="(img\/[^"]+)"/g)) srcs.push(m[1]);
+    const one = async src => {
+      try {
+        const r = await fetch('exams/' + src);
+        if (!r.ok) return null;
+        const blob = await r.blob();
+        const data = await new Promise((done, fail) => { const f = new FileReader(); f.onload = () => done(String(f.result).split(',')[1] || ''); f.onerror = fail; f.readAsDataURL(blob); });
+        return { mime_type: blob.type || 'image/webp', data };
+      } catch (e) { return null; }
+    };
+    return (await Promise.all([...new Set(srcs)].slice(0, 2).map(one))).filter(Boolean);
+  }
+  async function grade(s) {
+    const k = s.qs[s.i], key = k.join('#'), [d, q] = qOf(k);
+    const v = s.a[key] && typeof s.a[key] === 'object' && !Array.isArray(s.a[key]) ? s.a[key] : {};
+    if (!String(v.text || '').trim()) { toast('先寫下你的作答'); $('#xText') && $('#xText').focus(); return; }
+    const g = q.g != null ? d.items[q.g] : null;
+    const qText = q.html ? plainOf(q.html) : q.text || '', gText = g ? (g.html ? plainOf(g.html) : g.text || '') : '';
+    ui.grading = qKey(d, q); draw();
+    const images = await picturesOf(d, q);
+    const out = await ctx.ai.ask('apply-grade', {
+      exam: `${d.y} 學年度${KIND[d.kind]}${d.subj}`, n: q.n, pts: q.pts, answer: v.text,
+      // (the passage first, cut so the question itself always fits)
+      question: (gText ? `【題組文章／資料】\n${gText.slice(0, Math.max(0, 2300 - qText.length))}\n\n【題目】\n` : '') + qText,
+      rubric: rubricOf(d, q), images,
+    });
+    ui.grading = null;
+    if (out && out.score != null) {
+      const cur = s.a[key] && typeof s.a[key] === 'object' && !Array.isArray(s.a[key]) ? s.a[key] : {};
+      s.a[key] = { ...cur, ai: out.score, fb: { score: out.score, pts: out.pts, points: out.points || [], why: out.why, fix: out.fix || '' } };
+      recount(s);
+      save();
+    }
+    draw();
   }
 
   const shortSec = n => n.replace(/^第[壹貳參肆伍]部分[、，]?/, '').replace(/^[一二三四五六七八九十]+、/, '').replace(/或非選擇題$/, '');
@@ -291,7 +376,7 @@ window.ExamUI = function (ctx) {
     let ansArea = '';
     if (q.type === 'single' || q.type === 'multi') ansArea = optionsHTML(q, a, s.x[key], show);
     else if (q.type === 'fill') ansArea = fillHTML(q, a, show);
-    else ansArea = openHTML(d, q, a, show);
+    else ansArea = openHTML(d, q, a, show, s.mode === 'full' && !s.done);
     let verdict = '';
     if (show && q.type !== 'open') {
       const ok = isRight(q, a), got = score(q, a);
@@ -322,7 +407,7 @@ window.ExamUI = function (ctx) {
     const practice = s.mode === 'practice';
     root.innerHTML = `<header class="page-h"><div><h1 class="hi">${icon('check')}<span>${esc(s.title)}</span></h1><p>${s.mode === 'full' ? '模擬考' : '練習'}・用時 ${fmtT(elapsed(s))}${s.dur ? `（限時 ${Math.round(s.dur / 60)} 分）` : ''}</p></div></header>
       <section class="sec xres">${practice ? `<div class="xres-big"><b class="num">${s.nRight || 0}</b><span>／作答 ${s.nAns || 0} 題答對</span><small>${s.nAns ? Math.round(((s.nRight || 0) / s.nAns) * 100) + '%' : ''}</small></div><p class="sub">共 ${s.qs.length} 題${s.qs.length > (s.nAns || 0) ? `，${s.qs.length - (s.nAns || 0)} 題沒寫（不算分）` : ''}・作答的題目得 ${s.got}／${s.max} 分。</p>` : `<div class="xres-big"><b class="num">${s.got}</b><span>／${s.max} 分</span><small>${pct}%</small></div>`}
-        <p class="sub">${nOpen ? `另有 ${nOpen} 題非選擇題${s.qs.some(k => { const [, q] = qOf(k); const a = s.a[k.join('#')]; return q && q.type === 'open' && a && a.ai != null; }) ? '，有填 AI 分數的已算進去' : '沒有算分'}。` : ''}答錯的題目會放進錯題本。這是原始分數，不是級分。</p>
+        <p class="sub">${nOpen ? `另有 ${nOpen} 題非選擇題${s.qs.some(k => { const [, q] = qOf(k); const a = s.a[k.join('#')]; return q && q.type === 'open' && a && a.ai != null; }) ? '，有分數的已算進去' : '還沒有分數：逐題檢討裡可以用 Orbit AI 批改'}。` : ''}答錯的題目會放進錯題本。這是原始分數，不是級分。</p>
         <div class="mv-act"><button class="btn primary sm" type="button" data-xrev="0">${icon('search', 'sm')}逐題檢討</button><button class="btn sm" type="button" data-xact="wrong" ${ex().wrong.length ? '' : 'disabled'}>錯題本（${ex().wrong.length}）</button><button class="btn sm" type="button" data-xact="home">回練習</button></div></section>
       <section class="sec"><div class="tablewrap"><table class="xrt"><thead><tr><th>題</th><th>題型</th><th>你的答案</th><th>正確答案</th><th>得分</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
@@ -341,28 +426,6 @@ window.ExamUI = function (ctx) {
         if (left <= 0) { toast('時間到，自動交卷'); submit(); }
       } else t.textContent = fmtT(elapsed(s));
     }, 1000);
-  }
-
-  // ---------------------------------------------------------------- the AI prompt for a 非選擇題
-  const plainOf = h => String(h || '').replace(/<math[\s\S]*?<\/math>/g, m => m.replace(/<[^>]+>/g, '')).replace(/<br\s*\/?>|<\/p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
-  function aiPrompt(d, q, text) {
-    const g = q.g != null ? d.items[q.g] : null;
-    const qText = q.html ? plainOf(q.html) : q.text || '';
-    const gText = g ? (g.html ? plainOf(g.html) : g.text || '') : '';
-    return `你是大學入學考試中心的閱卷老師。請依照下面的「評分原則」批改這位考生的作答：給一個分數（0–${q.pts} 分），說明哪裡得分、哪裡扣分，再告訴他怎麼改進。請用繁體中文（台灣用語）。
-
-【考科】${d.y} 學年度${d.kind === 'gsat' ? '學科能力測驗' : '分科測驗'} ${d.subj}，第 ${q.n} 題（${q.pts} 分）
-${gText ? `\n【題組文章／資料】\n${gText}\n` : ''}
-【題目】
-${qText || '（這題有圖，題目請看附上的截圖或原試卷）'}
-
-【評分原則／參考答案（大考中心公布）】
-${q.rubric || d.rubric || '（沒有取得評分原則，請依一般閱卷標準）'}
-
-【考生作答】
-${text || '（還沒作答）'}
-
-請在最後一行只寫：得分：X 分`;
   }
 
   // ---------------------------------------------------------------- events
@@ -421,12 +484,7 @@ ${text || '（還沒作答）'}
     }
     if (act === 'quick') { quick(ui.qs, ui.qn || 10, false, ui.cat).catch(() => toast('題目載入失敗，請確認網路連線')); return true; }
     if (act === 'wrong') { quick(null, 0, true).catch(() => toast('題目載入失敗，請確認網路連線')); return true; }
-    if (act === 'ai' && s) {
-      const [d, q] = qOf(s.qs[s.i]);
-      const t = $('#xText') ? $('#xText').value : '';
-      copyText(aiPrompt(d, q, t), '已複製：貼給 AI，再把分數填回來');
-      return true;
-    }
+    if (act === 'grade' && s) { grade(s); return true; }
     if (act === 'full' || act === 'practice') { const id = ui.pick; ui.pick = null; $('#xMode') && $('#xMode').close(); startPaper(id, act).catch(() => toast('題目載入失敗，請確認網路連線')); return true; }
     if (act === 'modeClose') { $('#xMode').close(); return true; }
     return false;
@@ -448,7 +506,7 @@ ${text || '（還沒作答）'}
     const p = INDEX.find(x => x.id === id);
     const dlg = $('#xMode');
     const h = (ex().hist[id] || [])[0];
-    $('#xmBody').innerHTML = `<p class="mv-q">${p.y} 學年度${KIND[p.kind]}${esc(p.subj)}</p>${h ? `<p class="sub">上次模擬考（${esc(h.d)}）：<b>${h.g}</b>／${h.m} 分，用時 ${fmtT(h.t)}</p>` : ''}<p class="sub">${p.n} 題${p.open ? `（其中 ${p.open} 題非選擇題，${ex().open ? '會出現，自己用 AI 批改' : '預設跳過，可在練習頁打開'}）` : ''}・正式考試 ${p.min || '—'} 分鐘</p>
+    $('#xmBody').innerHTML = `<p class="mv-q">${p.y} 學年度${KIND[p.kind]}${esc(p.subj)}</p>${h ? `<p class="sub">上次模擬考（${esc(h.d)}）：<b>${h.g}</b>／${h.m} 分，用時 ${fmtT(h.t)}</p>` : ''}<p class="sub">${p.n} 題${p.open ? `（其中 ${p.open} 題非選擇題，${ex().open ? '會出現，交卷後可以用 Orbit AI 批改' : '預設跳過，可在練習頁打開'}）` : ''}・正式考試 ${p.min || '—'} 分鐘</p>
       <div class="xm-opts"><button class="xm-o" type="button" data-xact="full"><b>${icon('cal', 'sm')}模擬考</b><span>照正式時間倒數計時，交卷後才看答案和分數。</span></button>
       <button class="xm-o" type="button" data-xact="practice"><b>${icon('check', 'sm')}練習</b><span>不限時，每題作答後可以馬上對答案。</span></button></div>`;
     if (!dlg.open) dlg.showModal();
@@ -458,8 +516,10 @@ ${text || '（還沒作答）'}
     if (!s) return false;
     if (t.id === 'xText' || t.id === 'xAi') {
       const k = s.qs[s.i].join('#'), v = s.a[k] && typeof s.a[k] === 'object' && !Array.isArray(s.a[k]) ? s.a[k] : {};
-      if (t.id === 'xText') v.text = t.value; else v.ai = t.value === '' ? null : +t.value;
-      s.a[k] = v; save(); return true;
+      if (t.id === 'xText') v.text = t.value; else v.ai = t.value === '' ? null : Math.max(0, Math.min(qOf(s.qs[s.i])[1].pts, +t.value));
+      s.a[k] = v;
+      if (t.id === 'xAi') recount(s);
+      save(); return true;
     }
     return false;
   }
