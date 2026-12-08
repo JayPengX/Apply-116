@@ -2,44 +2,29 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>大學選系搬家了</title>
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://jaypengx.com/apply/">
-<style>
-  :root { color-scheme: light dark; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; background: Canvas; color: CanvasText; }
-  main { max-width: 420px; text-align: center; }
-  a { color: #2f55d4; font-weight: 600; }
-</style>
-</head>
-<body>
-<main>
-  <h1>大學選系搬到新網址了</h1>
-  <p>新網址：<a id="to" href="https://jaypengx.com/apply/">jaypengx.com/apply/</a>。這裡存的成績、志願和收藏會一起帶過去。</p>
-</main>
+<title>大學選系</title>
 <script>
-// The old address (jaypengx.github.io/Apply-116/): only a forward to https://jaypengx.com/apply/ (Jay 12-08: "move that
-// tool under my domain"). What this browser saved here goes along in the link (#moved=, the same code as 換裝置's
-// links: z + base64url(length, raw deflate), or j + base64url(JSON)); a link someone shared (#import=, #d=) is kept.
+// The old address (jaypengx.github.io/Apply-116/): straight on to https://jaypengx.com/apply/, nothing shown
+// (Jay 12-08: "redirect the GitHub link immediately no need a page"). What this browser saved here goes along in
+// the link, at once (#moved=j + base64url(JSON), the code the tool reads; theme left behind); else a 校系's link (#d=) is kept.
 (function () {
-  var to = 'https://jaypengx.com/apply/';
-  var go = function (hash) { location.replace(to + (hash || '')); };
-  var b64u = function (u8) { var b = ''; for (var i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-  if (/^#(import|d)=/.test(location.hash)) return go(location.hash);
-  var saved = null;
-  try { saved = JSON.parse(localStorage.getItem('apply116-v1')); } catch (e) {}
-  if (!saved || saved.v !== 1) return go(location.hash === '#' ? '' : location.hash);
-  delete saved.theme;
-  var raw = new TextEncoder().encode(JSON.stringify(saved));
-  if (!window.CompressionStream) return go('#moved=j' + b64u(raw));
-  new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer().then(function (z) {
-    var out = new Uint8Array(z.byteLength + 4);
-    new DataView(out.buffer).setUint32(0, raw.length, true);
-    out.set(new Uint8Array(z), 4);
-    go('#moved=z' + b64u(out));
-  }, function () { go('#moved=j' + b64u(raw)); });
+  var to = 'https://jaypengx.com/apply/', hash = '';
+  try {
+    var saved = JSON.parse(localStorage.getItem('apply116-v1'));
+    if (saved && saved.v === 1) {
+      delete saved.theme;
+      var u8 = new TextEncoder().encode(JSON.stringify(saved)), b = '';
+      for (var i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      hash = '#moved=j' + btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+  } catch (e) {}
+  if (!hash && /^#d=\d{6}$/.test(location.hash)) hash = location.hash;
+  location.replace(to + hash);
 })();
 </script>
-</body>
+<noscript><meta http-equiv="refresh" content="0;url=https://jaypengx.com/apply/"></noscript>
+</head>
+<body></body>
 </html>
