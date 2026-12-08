@@ -5,6 +5,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>116 大學選系：申請＋分發</title>
 <meta name="description" content="116 學年度大學選系：用學測、模考或目標分數，對照 115 一階篩選和分發錄取結果看個人申請和分發入學的落點；興趣測驗、學習歷程檢查、排六個志願、完整報告；有 Orbit AI 的 Orbit Pass 還能批改非選擇題、問升學顧問。離線可用。">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="application-name" content="大學選系">
+<meta name="apple-mobile-web-app-title" content="大學選系">
+<meta name="mobile-web-app-capable" content="yes">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="大學選系">
+<meta property="og:title" content="116 大學選系：申請＋分發">
+<meta property="og:description" content="輸入學測、模考或目標分數，個人申請和分發入學的落點一眼看懂；排志願、學習歷程檢查、完整報告。免費、不用註冊。">
+<meta property="og:url" content="https://jaypengx.com/apply/">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:image" content="https://jaypengx.com/apply/share/og.jpg?v=__V_og.jpg__">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="大學選系：申請＋分發，落點一眼看懂">
+<meta property="og:image" content="https://jaypengx.com/apply/share/square.jpg?v=__V_square.jpg__">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="116 大學選系：申請＋分發">
+<meta name="twitter:description" content="輸入學測、模考或目標分數，個人申請和分發入學的落點一眼看懂。">
+<meta name="twitter:image" content="https://jaypengx.com/apply/share/x.jpg?v=__V_x.jpg__">
+<meta name="twitter:image:alt" content="大學選系：申請＋分發，落點一眼看懂">
 <meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <script>try{var t=(JSON.parse(localStorage.getItem('apply116-v1'))||{}).theme;if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
@@ -15,7 +42,7 @@
 <header class="appbar">
   <div class="appbar-in">
     <a class="brand" href="./" data-tab="home" aria-label="大學選系，回到首頁">
-      <span class="mark" aria-hidden="true">選</span>
+      <span class="mark logo" aria-hidden="true"><!--__MARK__--></span>
       <span class="brand-t"><b>大學選系</b><small>116 申請＋分發</small></span>
     </a>
     <nav class="tabs" aria-label="主要功能" id="tabs"></nav>
@@ -94,6 +121,7 @@
   <div class="sheet-b" id="qBody"></div>
 </dialog>
 
+<template id="qrTpl"><!--__QR__--></template>
 <dialog class="sheet move" id="report" aria-labelledby="rpTitle">
   <div class="sheet-h"><h2 id="rpTitle">完整報告</h2><button class="icon-btn" type="button" data-act="repClose" aria-label="關閉"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
   <div class="sheet-b" id="rpBody"></div>
