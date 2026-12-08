@@ -232,14 +232,11 @@ try {
     await page.reload();
     await page.waitForSelector('#planList li[data-code]');
     ok((await page.locator('#tabs [data-plancount]').innerText()) === '6/6', 'plan survives reload (and the page reopens on the plan tab)');
-    // 完整報告: one text with scores, 落點, each 志願's stages and what is missing, ready for an AI
+    // 完整報告: one text with scores, 落點, each 志願's stages and what is missing, for a teacher or a parent
     await page.click('#plan [data-act="reportOpen"]');
     await page.waitForSelector('#report .rp-text');
     const rep = await page.inputValue('#report .rp-text');
-    ok(rep.includes('## 給 AI 的說明') && rep.includes('## 成績') && rep.includes('## 我的志願') && (rep.match(/^### [1-6]\. /gm) || []).length === 6 && rep.includes('115 最低'), `完整報告 has the AI prompt, scores and all 6 志願 with their 115 cuts (${rep.length} 字)`);
-    await page.click('#report [data-rep="ai"]');
-    await page.waitForFunction(() => !document.querySelector('#report .rp-text').value.includes('給 AI 的說明'));
-    ok(true, 'the AI prompt can be left out');
+    ok(!rep.includes('AI') && rep.includes('## 成績') && rep.includes('## 我的志願') && (rep.match(/^### [1-6]\. /gm) || []).length === 6 && rep.includes('115 最低'), `完整報告 has scores and all 6 志願 with their 115 cuts, no AI prompt (${rep.length} 字)`);
     await page.click('#report [data-act="repClose"]');
     // 我的學習歷程 (準備清單): tick what you have, each 志願 says what is still missing
     await page.click('#plan [data-pt="prep"]');
@@ -265,7 +262,7 @@ try {
     const nLaw = await nOf();
     const nLawExplore = await page.evaluate(() => { const a = window.__app; return a.D.depts.filter(d => d.g.includes('法政')).length; });
     ok(nLaw > 0 && nLaw <= nLawExplore && (await page.locator('#boost .scopebar').innerText()).includes('法政'), `怎麼進步 uses 找校系's 法政 filter (${nLaw})`);
-    await page.click('#boost .scopebar [data-act="resetFilters"]');
+    await page.click('#boost .scopebar [data-act="clearScope"]');
     await page.waitForSelector('#boost .gains');
     const nAll = await nOf();
     ok(nAll > 1000 && !(await page.evaluate(() => window.__app.st().f.groups.length)), `clearing it there clears it everywhere (${nAll})`);
@@ -291,7 +288,7 @@ try {
     const nInfo = await nOf();
     ok(nInfo > 0 && nInfo < nAll && (await page.evaluate(() => window.__app.st().f.groups)).join() === '資訊', `a 學群 picked from 怎麼進步 is 找校系's filter too (資訊 ${nInfo})`);
     ok(await page.evaluate(() => document.querySelector('#rail #filterPanel') != null), 'filter panel goes back to 找校系 after the sheet closes');
-    await page.click('#boost .scopebar [data-act="resetFilters"]');
+    await page.click('#boost .scopebar [data-act="clearScope"]');
     await page.waitForSelector('#boost .gains');
     await setSlider(page, '#boost [data-try="數B"]', 6);
     await page.waitForTimeout(300);
@@ -533,6 +530,23 @@ try {
     await ctx.close();
   }
 
+  // Jay 12-08: the scope's 清除篩選 kept the search word it showed (「法律」), so it did nothing you could see.
+  console.log('the scope chip clears what it names');
+  {
+    const { ctx, page, errors } = await newPage(browser, devices['iPhone 13']);
+    await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '12', 英: '11', 數B: '10', 社: '12', 自: '9' }, f: { q: '法律', own: 'pub' } })); } });
+    await page.goto(URL_ + '#scores');
+    const chip = page.locator('#scores .sb-clear').first();
+    await chip.waitFor();
+    const before = await page.locator('#scores .scopebar .num').first().innerText();
+    ok(/法律/.test(await chip.innerText()), 'the chip names the search word: ' + (await chip.innerText()));
+    await chip.click();
+    const after = await page.evaluate(() => ({ q: window.__app.st().f.q, own: window.__app.st().f.own, chip: document.querySelectorAll('#scores .sb-clear').length, n: document.querySelector('#scores .scopebar .num').textContent }));
+    ok(after.q === '' && after.own === 'all' && after.chip === 0 && after.n !== before, `tapping it clears the search and the filters (${before} → ${after.n})`);
+    ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }
+
   // Jay 12-08: "make orbit the only way to save progress that last more than a local": no transfer link, code or
   // backup file; an old 換裝置 link brings nothing in and says to use the Orbit Pass; 我的 leads with the Orbit Pass.
   console.log('only the Orbit Pass keeps data past this browser');
@@ -644,7 +658,7 @@ try {
     ok(/答對/.test(await page.locator('#exam .xv').innerText()), '115 數學A 13 (選填 9、1、0) is graded right');
     ok(await page.locator('#exam math').count() > 0, 'formulas are MathML');
     await page.click('#exam [data-xact="home"]');
-    // 模擬考 with 非選擇題: the AI prompt has the question, the 評分原則 and the answer
+    // 模擬考 with 非選擇題: marked after 交卷, like the real one
     await page.check('#xOpen');
     await page.click('[data-xpaper="gsat-115-eng"]');
     await page.click('#xMode [data-xact="full"]');
@@ -655,16 +669,117 @@ try {
     await page.click(`#exam [data-xgo="${last - 1}"]`);
     await page.waitForSelector('#xText');
     await page.fill('#xText', 'My essay.');
-    await page.evaluate(() => { window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; });
-    await page.click('#exam [data-xact="ai"]');
-    const prompt = await page.evaluate(() => window.__copied || '');
-    ok(prompt.includes('評分原則') && prompt.includes('My essay.') && prompt.includes('得分'), '非選擇題: the copied AI prompt has the rubric and the answer');
+    ok((await page.locator('#exam [data-xact="grade"]').count()) === 0, '非選擇題: no AI 批改 while the mock exam runs');
     await page.fill('#xAi', '12');
     page.once('dialog', d => d.accept());
     await page.click('#exam [data-xact="submit"]');
     await page.waitForSelector('#exam .xres-big');
     ok(/／/.test(await page.locator('#exam .xres-big').innerText()) && await page.locator('#exam .xrt tbody tr').count() > 40, '交卷 shows the score and every question');
     ok((await page.evaluate(() => window.__app.st().ex.wrong.length)) > 0, 'wrong answers go to the 錯題本');
+    ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }
+
+  // Jay 12-08: "Remove copy for AI, if someone has an orbit account with AI access just port the AI in … make AI useful".
+  // A stand-in for the Pass's frame (Orbit-Core site/connect/: orbitBridge.ai asks the family's AI door).
+  console.log('Orbit AI: 非選擇題 marked, 升學顧問 answers, nothing copied out');
+  {
+    const ctx = await browser.newContext(devices['iPhone 13']);
+    const host = 'http://localhost:4173';
+    const STAND_IN = `<!doctype html><script>
+      const tool = parent.orbitSide;
+      const state = () => ({ in: !!parent.__in, live: true, at: Date.now(), ai: parent.__lock || '', aiWhy: parent.__lock ? '這個 Orbit Pass 沒有 Orbit AI' : '' });
+      window.orbitBridge = {
+        open() { parent.__in = true; parent.__opened = (parent.__opened || 0) + 1; tool.said(state()); },
+        now() {},
+        async ai(feature, input) {
+          (parent.__calls = parent.__calls || []).push({ feature, input });
+          if (feature === 'apply-grade') return { out: { score: input.pts / 2, pts: input.pts, points: [{ need: '主詞（昆蟲）', max: input.pts / 2, got: 0 }, { need: '對紅色不敏感', max: input.pts / 2, got: input.pts / 2 }], why: '原因對了，但沒寫出主詞。', fix: '寫出「昆蟲對紅色不敏感」。' } };
+          const code = (input.facts.match(/（(\\d{6})）/) || [])[1];
+          return { out: { answer: '你的第 1 個志願是邊緣，再加一個穩過的。', codes: code ? [code] : [] } };
+        }
+      };
+      tool.said(state());
+      tool.ready && tool.ready();
+    <\/script>`;
+    await ctx.route(/^https?:/, async r => {
+      const u = new URL(r.request().url());
+      if (u.origin !== host) return r.abort();
+      if (u.pathname.startsWith('/Orbit-Core/connect/')) return r.fulfill({ status: 200, contentType: 'text/html', body: STAND_IN });
+      const f = join(root, 'dist', decodeURIComponent(u.pathname.replace(/^\/apply\//, '')) || 'index.html');
+      try { return r.fulfill({ status: 200, path: f.endsWith('dist') ? join(f, 'index.html') : f }); } catch (e) { return r.fulfill({ status: 404 }); }
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '13', 英: '12', 數B: '11', 社: '13' }, plan: ['001012', '001022'], ex: { open: true } })); } });
+    await page.goto(host + '/apply/index.html#exam');
+    await page.waitForSelector('#exam .xp-y');
+    await page.click('[data-xpaper="ast-111-bio"]');
+    await page.click('#xMode [data-xact="practice"]');
+    await page.waitForSelector('#exam .xo-b, #exam #xText');
+    await page.click('#exam [data-xact="grid"]');
+    await page.locator('#exam .xgrid button').filter({ hasText: /^37$/ }).click();
+    await page.waitForSelector('#xText');
+    ok((await page.locator('#exam [data-xact="ai"], #exam [data-xact="copy"]').count()) === 0 && !/複製.*AI|貼給 AI/.test(await page.locator('#exam').innerText()), 'no copy-for-AI left on a 非選擇題');
+    await page.fill('#xText', '因為對紅色不敏感。');
+    await page.click('#exam [data-xact="grade"]');
+    await page.waitForFunction(() => window.__opened === 1);
+    ok(await page.evaluate(() => !(window.__calls || []).length), 'signed out: AI 批改 opens the Orbit Pass sign-in, nothing asked');
+    await page.click('#exam [data-xact="grade"]');
+    await page.waitForSelector('#exam .xai');
+    const call = await page.evaluate(() => window.__calls[0]);
+    ok(call.feature === 'apply-grade' && call.input.pts === 2 && call.input.answer === '因為對紅色不敏感。' && /第 37 題/.test(call.input.rubric) && /只寫原因得 1 分|沒有主詞/.test(call.input.rubric), 'signed in: the answer, the points and 大考中心’s whole 評分原則 go to Orbit AI');
+    const card = await page.locator('#exam .xai').innerText();
+    ok(/1\s*／2 分/.test(card) && /沒寫出主詞/.test(card) && /怎麼拿滿分/.test(card) && (await page.locator('#exam .xai li.lost').count()) === 1, 'the marking shows the score, the part lost, why and what full marks need');
+    ok((await page.inputValue('#xAi')) === '1', 'and fills the score in');
+    await page.evaluate(() => { window.__lock = 'level'; window.orbitSide.said({ in: true, live: true, at: Date.now(), ai: 'level', aiWhy: '這個 Orbit Pass 沒有 Orbit AI' }); window.__app.render(); });
+    await page.click('#exam [data-xact="grade"]');
+    await page.waitForFunction(() => document.querySelector('#toast')?.classList.contains('show'));
+    ok(/沒有 Orbit AI/.test(await page.locator('#toast').innerText()) && (await page.evaluate(() => window.__calls.length)) === 1, 'a Pass without Orbit AI: a tap says why, nothing asked');
+    await page.evaluate(() => { window.__lock = ''; window.orbitSide.said({ in: true, live: true, at: Date.now(), ai: '' }); });
+    await page.click('#exam [data-xact="home"]');
+    // 升學顧問 from 我的
+    await go(page, 'scores');
+    await page.click('#scores [data-act="advOpen"]');
+    await page.waitForSelector('#advisor[open] .adv-starts');
+    await page.click('#advisor [data-ask="幫我檢查 6 個志願"]');
+    await page.waitForSelector('#advisor .adv-a');
+    const ask = await page.evaluate(() => window.__calls[1]);
+    ok(ask.feature === 'apply-ask' && /## 成績/.test(ask.input.facts) && /001012/.test(ask.input.facts) && ask.input.facts.length <= 9000 && !/https?:\/\//.test(ask.input.facts) && /^\d{4}-\d{2}-\d{2}$/.test(ask.input.today), '升學顧問 reads the report (no links, within 9,000 characters) and today');
+    ok(/邊緣/.test(await page.locator('#advisor .adv-a').innerText()) && (await page.locator('#advisor .adv-a [data-open]').count()) === 1, 'its answer shows, with the 校系 it names as a tap');
+    await page.fill('#advQ', '那第 2 個呢？');
+    await page.press('#advQ', 'Enter');
+    await page.waitForFunction(() => window.__calls.length === 3 && document.querySelectorAll('#advisor .adv-a').length === 2);
+    const follow = await page.evaluate(() => window.__calls[2].input.history);
+    ok(follow.length === 2 && follow[0].role === 'user' && follow[1].role === 'model', 'a follow-up carries the chat so far');
+    await page.click('#advisor .adv-a [data-open]');
+    await page.waitForFunction(() => document.querySelector('#detail').open);
+    ok(true, 'a 校系 in the answer opens its page');
+    await page.evaluate(() => { document.querySelector('#detail').close(); document.querySelector('#advisor').close(); });
+    // the report is for people now
+    await page.click('#scores [data-act="reportOpen"]');
+    await page.waitForSelector('#report .rp-text');
+    const rep = await page.locator('#report').innerText() + await page.inputValue('#report .rp-text');
+    ok(!/ChatGPT|給 AI|貼給 AI/.test(rep) && (await page.locator('#report [data-rep="ai"]').count()) === 0, 'the 完整報告 has no AI prompt or AI wording');
+    ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }
+
+  // Jay 12-08: 最值得補強 was one paragraph, hard to read; the school badge on a 系's page sat off-centre.
+  console.log('最值得補強 at a glance; badges centred');
+  {
+    const { ctx, page, errors } = await newPage(browser, devices['iPhone 13']);
+    await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('apply116-v1', JSON.stringify({ v: 1, scores: { 國: '10', 英: '14', 數B: '3', 社: '13' } })); } });
+    await page.goto(URL_ + '#boost');
+    await page.waitForSelector('#boost .boost-hero .bh-stats');
+    const h = await page.evaluate(() => { const e = document.querySelector('#boost .boost-hero'); return { step: e.querySelector('.bh-step')?.textContent, up: +e.querySelector('.bh-stats b').textContent.replace(/,/g, ''), alts: e.querySelectorAll('.bh-alts li').length, longest: Math.max(0, ...[...e.querySelectorAll('p, li')].map(x => x.textContent.trim().length)) }; });
+    ok(/^\d+ → \d+$/.test(h.step || '') && h.up > 0 && h.alts >= 1 && h.longest <= 40, '最值得補強: the step, its count as a number, other subjects as rows, no line past 40 字: ' + JSON.stringify(h));
+    await page.goto(URL_ + '#d=002192');
+    await page.waitForSelector('#detail[open] .sbadge');
+    const off = await page.evaluate(() => { const e = document.querySelector('#detail .sbadge'), r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left - r.left) - (r.right - t.right)); });
+    ok(off < 1.5, `the school badge's name is centred (${off.toFixed(1)}px off)`);
     ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }
