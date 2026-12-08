@@ -370,6 +370,9 @@ loadAppData().then(D => {
   // locks stay there); it reads and hands back the data through window.orbitSide. The newer copy wins; the first
   // time a device that has data of its own meets a different copy on the Pass, the person chooses.
   const SIDE_MARK = 'apply116-pass';
+  // The Orbit Pass's own mark (Orbit-Core site/brand/pass.svg, the one on the sign-in and jaypengx.com), inline so it
+  // shows offline too. Jay 12-08: Orbit here as it looks on its own sign-in, not a plain row.
+  const PASS_MARK = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22 width=%22512%22 height=%22512%22%3E%3Cdefs%3E%3ClinearGradient id=%22pass-bg%22 x1=%220.15%22 y1=%220%22 x2=%220.6%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2364748b%22/%3E%3Cstop offset=%220.5%22 stop-color=%22%231e293b%22/%3E%3Cstop offset=%221%22 stop-color=%22%23020617%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22pass-hl%22 cx=%220.2%22 cy=%220.05%22 r=%220.75%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%220.32%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3Cfilter id=%22pass-sh%22 filterUnits=%22userSpaceOnUse%22 x=%220%22 y=%220%22 width=%22512%22 height=%22512%22%3E%3CfeDropShadow dx=%220%22 dy=%2210%22 stdDeviation=%2212%22 flood-color=%22%23000%22 flood-opacity=%220.3%22/%3E%3C/filter%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url(%23pass-bg)%22/%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url(%23pass-hl)%22/%3E%3Cg transform=%22translate(0 0) scale(1)%22%3E%3Cpath d=%22M293.40 63.60 A196 196 0 0 1 338.83 78.36%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M399.35 122.33 A196 196 0 0 1 427.43 160.98%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M450.54 232.11 A196 196 0 0 1 450.54 279.89%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M427.43 351.02 A196 196 0 0 1 399.35 389.67%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M338.83 433.64 A196 196 0 0 1 293.40 448.40%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M218.60 448.40 A196 196 0 0 1 173.17 433.64%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M112.65 389.67 A196 196 0 0 1 84.57 351.02%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M61.46 279.89 A196 196 0 0 1 61.46 232.11%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M84.57 160.98 A196 196 0 0 1 112.65 122.33%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M173.17 78.36 A196 196 0 0 1 218.60 63.60%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%220.28%22 stroke-width=%2226%22 stroke-linecap=%22round%22/%3E%3Cg filter=%22url(%23pass-sh)%22%3E%3Cg transform=%22translate(128 128) scale(2)%22%3E%3Crect x=%2212%22 y=%2228%22 width=%22104%22 height=%2272%22 rx=%2214%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%2211%22/%3E%3Crect x=%2228%22 y=%2248%22 width=%2226%22 height=%2220%22 rx=%225%22 fill=%22%23f5c451%22/%3E%3Cpath d=%22M28 82 H76%22 stroke=%22%23fff%22 stroke-width=%229%22 stroke-linecap=%22round%22/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E';
   const side = (() => {
     const listeners = new Set();
     let frame = null;
@@ -438,10 +441,17 @@ loadAppData().then(D => {
       open: () => { if (!online) return toast('Orbit Pass 要在 jaypengx.com/apply/ 上用'); mount().then(() => frame.contentWindow.orbitBridge?.open()); },
     };
   })();
-  /** The 我的 row's line: where this device stands with the Pass. */
+  /** 我的's Orbit Pass card: the only way what's saved here outlives this browser (Jay 12-08: "make orbit the only way to
+   *  save progress that last more than a local"). Signed out: why to sign in; signed in: where this device stands. */
+  function passCardHTML() {
+    const s = side.state;
+    const line = s.in ? passLine() : '現在只存在這個瀏覽器：清除資料或換裝置就不見了。登入 Orbit Pass，到哪台都在。';
+    return `<button type="button" class="orbit-pass${s.in ? ' in' : ''}" data-act="passOpen"><img src="${PASS_MARK}" alt="" width="48" height="48"><span class="op-t"><b>Orbit Pass</b><small>${s.in && !s.error && s.live !== false && s.at ? '<i class="op-dot" aria-hidden="true"></i>' : ''}${esc(line)}</small></span>${s.in ? `<svg class="i op-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>` : '<span class="op-in">登入</span>'}</button>`;
+  }
+  /** Signed in: where this device stands with the Pass. */
   function passLine() {
     const s = side.state;
-    if (!s.in) return '登入後，換裝置資料也在';
+    if (!s.in) return '';
     if (s.live === false) return '另一台裝置正在用';
     if (s.error) return '暫時連不上，稍後再同步';
     return s.at ? `已同步 ${new Date(s.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}` : '同步中…';
@@ -451,14 +461,15 @@ loadAppData().then(D => {
     return new Promise(done => {
       const dlg = $('#move'), body = $('#mvBody');
       ui.pending = null;
-      body.innerHTML = `<p class="mv-q">要用哪一份資料？</p><p class="sub">Orbit Pass 上的：${esc(stateSummary(theirs)) || '（空的）'}</p>
-        <p class="sub">這台裝置的：${esc(stateSummary(st)) || '（空的）'}</p><p class="hint">選的那份會存到 Orbit Pass，另一份會被取代。不確定的話，先到「換裝置／備份」下載備份檔。</p>
-        <div class="mv-act"><button class="btn primary" type="button" id="useMine">用這台的</button><button class="btn" type="button" id="useTheirs">用 Orbit Pass 上的</button></div>`;
+      body.innerHTML = `<div class="op-head"><img src="${PASS_MARK}" alt="" width="56" height="56"><p class="mv-q">要用哪一份資料？</p></div>
+        <div class="op-pick"><div><b>Orbit Pass 上的</b><span>${esc(stateSummary(theirs)) || '（空的）'}</span></div><div><b>這台裝置的</b><span>${esc(stateSummary(st)) || '（空的）'}</span></div></div>
+        <p class="hint">選的那份會存到 Orbit Pass，另一份會被取代，不能復原。</p>
+        <div class="mv-act op-act"><button class="btn op-primary" type="button" id="useTheirs">用 Orbit Pass 上的</button><button class="btn" type="button" id="useMine">用這台的</button></div>`;
       const title = $('#mvTitle');
       title.textContent = 'Orbit Pass';
       // (Closed any other way, the ✕ or Esc: this device's copy stays.)
       let use = false;
-      dlg.addEventListener('close', () => { title.textContent = '換裝置／備份'; done(use); }, { once: true });
+      dlg.addEventListener('close', () => { title.textContent = '大學選系'; done(use); }, { once: true });
       $('#useMine').addEventListener('click', () => dlg.close());
       $('#useTheirs').addEventListener('click', () => { use = true; dlg.close(); });
       if (!dlg.open) dlg.showModal();
@@ -1141,11 +1152,10 @@ loadAppData().then(D => {
   function renderScores() {
     const el = $('#scores'), m = srcMock();
     const theme = st.theme || 'auto';
-    const head = `<header class="page-h"><div><h1>我的</h1><p>${side.state.in ? '成績、模考和工具。存在這台裝置，也存在你的 Orbit Pass。' : '成績、模考和工具。資料存在這台裝置；用 Orbit Pass 登入，換裝置也在。'}</p></div></header>
+    const head = `<header class="page-h"><div><h1>我的</h1><p>成績、模考和工具。</p></div></header>
+      ${passCardHTML()}
       <section class="tools" aria-label="工具">
         <button type="button" class="tool" data-tab="guide">${icon('cal')}<b>時程與規則</b><small>申請入學每一步</small></button>
-        <button type="button" class="tool" data-act="moveOpen">${icon('upload')}<b>換裝置／備份</b><small>用連結或轉移碼帶走</small></button>
-        <button type="button" class="tool" data-act="passOpen">${icon('user')}<b>Orbit Pass</b><small>${passLine()}</small></button>
         <button type="button" class="tool" data-act="reportOpen">${icon('doc')}<b>完整報告</b><small>可以貼給 AI 或老師</small></button>
         <button type="button" class="tool" data-act="quizOpen">${icon('compass')}<b>興趣測驗</b><small>${quizResult(st.quiz) ? '結果 ' + quizResult(st.quiz).code.join('') : '48 題，約 5 分鐘'}</small></button>
         <a class="tool" href="mailto:hello@jaypengx.com?subject=${encodeURIComponent('大學選系：問題或建議')}">${icon('info')}<b>問題與建議</b><small>寫信給 Jay</small></a>
@@ -2083,7 +2093,7 @@ loadAppData().then(D => {
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  // ------------------------------------------------------------------ moving your data to another device (no server: the data rides in the link's # part, which browsers never send)
+  // ------------------------------------------------------------------ the saved data as one short code: the Orbit Pass's copy, and the old address's #moved= link
   const b64u = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = t => { const b = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const pipe = (u8, tf) => new Response(new Blob([u8]).stream().pipeThrough(tf)).arrayBuffer().then(x => new Uint8Array(x));
@@ -2098,7 +2108,7 @@ loadAppData().then(D => {
     return 'z' + b64u(out);
   }
   async function unpackState(code) {
-    const c = String(code).trim().replace(/^.*#import=/, '').replace(/\s+/g, '');
+    const c = String(code).trim().replace(/\s+/g, '');
     const u = unb64u(c.slice(1));
     let raw;
     if (c[0] === 'j') raw = u;
@@ -2110,7 +2120,6 @@ loadAppData().then(D => {
     if (!s || s.v !== 1) throw new Error('not a backup');
     return s;
   }
-  const linkFor = code => location.origin + location.pathname + '#import=' + code;
   const stateSummary = s => [`${(s.plan || []).length} 個志願`, `${(s.fav || []).length} 個收藏`, `${(s.mocks || []).length} 次模考`, SCORE_KEYS.some(k => s.scores && L.val(s.scores, k) != null) ? '學測級分' : '', (s.quiz || []).some(x => x) ? '興趣測驗' : '', (s.have || []).length ? '學習歷程勾選' : ''].filter(Boolean).join('、');
   function applyImported(s) {
     const theme = st.theme, paired = st.paired;
@@ -2120,31 +2129,12 @@ loadAppData().then(D => {
     ui.mf = null; ui.shown = PAGE;
     render();
   }
-  /** The 換裝置 dialog: send a link to yourself, or copy a code, or a file; the other device opens or pastes it. */
-  async function openMove() {
-    const dlg = $('#move'), body = $('#mvBody');
-    body.innerHTML = '<p class="hint">整理中…</p>';
-    if (!dlg.open) dlg.showModal();
-    const code = await packState(), link = linkFor(code);
-    ui.moveLink = link;
-    body.innerHTML = `<p class="sub">你的資料（${esc(stateSummary(st)) || '目前沒有資料'}）只存在這台裝置。用下面任一種方式帶到另一台：</p>
-      <div class="mv-s"><h3><span class="mv-n">1</span>傳連結給自己（最簡單）</h3><p class="hint">用 LINE、AirDrop、Email 傳給自己，在另一台打開連結就會問要不要匯入。資料在連結 # 後面，不會送到任何伺服器。</p>
-        <div class="mv-act">${navigator.share ? `<button class="btn primary sm" type="button" data-act="moveShare">${icon('upload', 'sm')}分享連結</button>` : ''}<button class="btn sm${navigator.share ? '' : ' primary'}" type="button" data-act="moveCopyLink">${icon('copy', 'sm')}複製連結</button><span class="muted num">${fmtN(link.length)} 字</span></div></div>
-      <div class="mv-s"><h3><span class="mv-n">2</span>轉移碼</h3><p class="hint">在另一台打開這個網站 → 我的志願 → 換裝置，貼上轉移碼。</p>
-        <textarea class="mv-code" id="mvCode" readonly rows="3" aria-label="轉移碼">${esc(code)}</textarea>
-        <div class="mv-act"><button class="btn sm" type="button" data-act="moveCopyCode">${icon('copy', 'sm')}複製轉移碼</button></div>
-        <label class="mv-in"><span>從別台帶過來：貼上轉移碼或連結</span><textarea id="mvPaste" rows="2" placeholder="z…" aria-label="貼上轉移碼或連結"></textarea></label>
-        <div class="mv-act"><button class="btn sm" type="button" data-act="movePaste">${icon('download', 'sm')}匯入</button></div></div>
-      <div class="mv-s"><h3><span class="mv-n">3</span>備份檔</h3><p class="hint">存成檔案放雲端硬碟或 USB，之後再選回來。</p>
-        <div class="mv-act"><button class="btn sm" type="button" data-act="exportState">${icon('download', 'sm')}下載備份檔</button><label class="btn sm">${icon('upload', 'sm')}選擇備份檔<input type="file" id="importState" accept="application/json,.json"></label></div></div>
-      <p class="hint">匯入會取代那台裝置上原本的資料（深淺色設定除外）。</p>`;
-  }
-  /** Before replacing anything: say what is coming in and what will be replaced. */
+  /** What the old address saved, meeting data already here (#moved=): say what comes in and what it replaces first. */
   function confirmImport(s) {
     const dlg = $('#move'), body = $('#mvBody');
     ui.pending = s;
-    body.innerHTML = `<p class="mv-q">要匯入這份資料嗎？</p><p class="sub">帶進來的：${esc(stateSummary(s)) || '（空的）'}</p>
-      <p class="sub">這台裝置現在的（會被取代）：${esc(stateSummary(st)) || '（空的）'}</p>
+    body.innerHTML = `<p class="mv-q">要把舊網址存的資料搬過來嗎？</p><p class="sub">舊網址存的：${esc(stateSummary(s)) || '（空的）'}</p>
+      <p class="sub">這裡現在的（會被取代）：${esc(stateSummary(st)) || '（空的）'}</p>
       <div class="mv-act"><button class="btn primary" type="button" data-act="moveApply">${icon('check', 'sm')}匯入並取代</button><button class="btn" type="button" data-act="moveCancel">取消</button></div>`;
     if (!dlg.open) dlg.showModal();
   }
@@ -2682,7 +2672,6 @@ loadAppData().then(D => {
     ['target', '興趣測驗', '48 題，5 分鐘', 'data-act="quizOpen"'],
     ['cal', '時程與規則', '申請入學每一步', 'data-tab="guide"'],
     ['doc', '完整報告', '貼給 AI 或老師', 'data-act="reportOpen"'],
-    ['upload', '換裝置', '連結或轉移碼', 'data-act="moveOpen"'],
   ];
   /** First visit: scores on an answer card, then 學群, then the result. Each step can be skipped. */
   function renderOnboard(el) {
@@ -2863,11 +2852,10 @@ loadAppData().then(D => {
       route();
       return;
     }
+    // (An old 換裝置 link: links, codes and backup files are gone; the Orbit Pass is how data goes with you.)
     if (/^#import=/.test(location.hash)) {
-      const code = location.hash.slice(8);
       history.replaceState(null, '', location.pathname + location.search);
-      unpackState(code).then(confirmImport, () => toast('這個連結的資料不完整，請重新傳一次'));
-      return;
+      toast('轉移連結已停用：換裝置請登入 Orbit Pass');
     }
     const m = /^#d=(\d{6})$/.exec(location.hash);
     if (m && BY_CODE[m[1]]) { if (!$('#detail').open || detailCode !== m[1]) openDetail(m[1], true); return; }
@@ -3075,20 +3063,13 @@ loadAppData().then(D => {
     },
     csvPlan: () => download('apply116-plan.csv', csv(), 'text/csv;charset=utf-8'),
     printPlan: () => { if (ui.tab !== 'plan') setTab('plan'); setTimeout(() => window.print(), 60); },
-    exportState: () => download(`apply116-backup-${todayISO()}.json`, JSON.stringify(st, null, 1), 'application/json'),
-    moveOpen: () => openMove(),
     passOpen: () => side.open(),
     reportOpen: () => openReport(),
     repCopy: () => copyText(ui.repText, '已複製報告：可以貼給老師或 AI'),
     repDownload: () => download(`116選系報告-${todayISO()}.md`, ui.repText, 'text/markdown;charset=utf-8'),
     repShare: () => navigator.share({ title: '116 大學選系報告', text: ui.repText }).catch(() => {}),
     repClose: () => $('#report').close(),
-    // only the link: iOS's 「拷貝」 in the share sheet copies the text instead of the url when there is text
-    moveShare: () => navigator.share({ title: '我的選系資料（在另一台裝置打開匯入）', url: ui.moveLink }).catch(() => {}),
-    moveCopyLink: () => copyText(ui.moveLink, '已複製連結：傳給自己，在另一台打開'),
-    moveCopyCode: () => copyText($('#mvCode').value, '已複製轉移碼'),
-    movePaste: () => { const v = $('#mvPaste').value; if (!v.trim()) { toast('先貼上轉移碼或連結'); return; } unpackState(v).then(confirmImport, () => toast('轉移碼不完整或不是這個工具的')); },
-    moveApply: () => { const s = ui.pending; ui.pending = null; $('#move').close(); if (s) { applyImported(s); toast('已匯入'); } },
+    moveApply: () => { const s = ui.pending; ui.pending = null; $('#move').close(); if (s) { applyImported(s); toast('已搬過來'); } },
     moveCancel: () => { ui.pending = null; $('#move').close(); },
     tryReset: () => { ui.tryS = { ...cur().thS }; $$('#trySec .track').forEach(t => paintSlider(t, L.val(ui.tryS, t.dataset.try) || 0)); renderTry(); },
   };
@@ -3250,16 +3231,6 @@ loadAppData().then(D => {
       if (t.id === 'boostAll') { st.f.untaken = t.checked; ui.shown = PAGE; render(); return; }
       if (t.id === 'untakenBox') { st.f.untaken = t.checked; ui.shown = PAGE; render(); return; }
       if (t.id === 'sort') { st.f.sort = t.value; ui.shown = PAGE; render(); return; }
-      if (t.id === 'importState') {
-        const file = t.files[0];
-        if (!file) return;
-        file.text().then(txt => {
-          const s = JSON.parse(txt);
-          if (!s || s.v !== 1) throw new Error('not a backup');
-          confirmImport(s);
-        }).catch(() => toast('這個檔案不是這個工具的備份檔'));
-        t.value = '';
-      }
     });
     document.addEventListener('toggle', ev => {
       if (EX.onToggle(ev)) return;
