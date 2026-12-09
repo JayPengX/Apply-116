@@ -732,7 +732,7 @@ loadAppData().then(D => {
   /** Combination chips: how many 系 screen on each, and your 115 rank on it; strongest first once you have scores. */
   function comboChips() {
     const f = st.f, has = hasScores(), S = cur().S, c = {};
-    for (const d of baseFiltered('combos')) { const k = COMBO_OF[d.c]; if (k) c[k] = (c[k] || 0) + 1; }
+    for (const d of baseFiltered('combos')) { const k = COMBO_OF[d.c]; if (k && inTiers(d)) c[k] = (c[k] || 0) + 1; }
     const rows = [...new Set([...Object.keys(c), ...f.combos])].map(k => {
       const rk = has ? L.comboRank(comboParts(k), S, D.pct) : null;
       return { k, n: c[k] || 0, rk };
@@ -1239,9 +1239,11 @@ loadAppData().then(D => {
   function chip(label, pressed, attr, n) {
     return `<button type="button" class="chip${n === 0 ? ' zero' : ''}" aria-pressed="${pressed}" ${attr}>${esc(label)}${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
   }
+  // every count is what the list would show: only the 落點 picked (Jay 12-09: a count of all of them misled)
+  function inTiers(d) { return !hasScores() || st.f.tiers.includes(xTier(d)); }
   function facet(skip, keys) {
     const c = {};
-    for (const d of baseFiltered(skip)) for (const k of keys(d)) c[k] = (c[k] || 0) + 1;
+    for (const d of baseFiltered(skip)) if (inTiers(d)) for (const k of keys(d)) c[k] = (c[k] || 0) + 1;
     return c;
   }
   function renderFilterPanel() {
@@ -1251,12 +1253,12 @@ loadAppData().then(D => {
     const oc = facet('own', d => [isPub(d) ? 'pub' : 'pri']);
     const sc = facet('sat', d => SAT.filter(x => x[3](d)).map(x => x[0]));
     // 甄試 chips combine, so each count is what the list would show with that chip on.
-    const pool = baseFiltered('st2'), xc = {};
+    const pool = baseFiltered('st2').filter(inTiers), xc = {};
     for (const [k] of ST2) xc[k] = pool.filter(d => ST2_TEST[k](d) && f.st2.every(x => x === k || ST2_TEST[x](d))).length;
     // 科目 chips combine too: each count is what the list would show with that subject also left out.
-    const kpool = baseFiltered('skip'), kc = {};
+    const kpool = baseFiltered('skip').filter(inTiers), kc = {};
     for (const [k] of SKIP_SUBJ) { const ks = f.skip.includes(k) ? f.skip : [...f.skip, k]; kc[k] = kpool.filter(d => !L.stage1Uses(d, ks)).length; }
-    const nUntaken = hasScores() ? baseFiltered('untaken').filter(usesUntaken).length : 0;
+    const nUntaken = hasScores() ? baseFiltered('untaken').filter(d => usesUntaken(d) && inTiers(d)).length : 0;
     const n = filterCount();
     const h = `<div class="filter-h"><h2>篩選校系</h2><button class="textbtn" type="button" data-act="resetFilters" ${n ? '' : 'hidden'}>${icon('reset', 'sm')}重設</button></div>
       <p class="hint fnote">找校系、我的成績、怎麼進步都用這組篩選。</p>
@@ -1318,7 +1320,9 @@ loadAppData().then(D => {
     const nU = base.filter(d => d.isU).length;
     const pathNote = p === 'both' ? `同一個系看申請一階和分發（學測＋分科）兩條路，標籤用比較有機會的那條${nU ? `；另有 ${fmtN(nU)} 個只有分發的系組` : ''}。` : p === 'uac' ? '分發只看學測＋分科加權總分，跟 115 最低錄取分數比。一階、二階的篩選只適用申請。' : '只看申請入學一階。';
     const path = U && p !== 'app' && hasScores() && !hasAst() ? `<p class="hint ov-ast">分發要先選分科 <button class="textbtn" type="button" data-act="ctxEdit">到「我的」選</button></p>` : '';
-    const head = `${path}<div class="ov-t"><h2><b class="num">${fmtN(base.length)}</b> 個${p === 'uac' ? '分發系組' : '校系'}${scope ? ' · ' + esc(scope) : ''}</h2>${outCats > 0 ? `<button class="textbtn ov-note" type="button" data-act="showCats">另有 ${fmtN(outCats)} 個特殊組別沒列出</button>` : ''}</div>`;
+    // the count is what the list shows: the 落點 picked below, out of all of them (Jay 12-09: the total read as misleading)
+    const shown = hasScores() ? base.filter(d => st.f.tiers.includes(xTier(d))).length : base.length;
+    const head = `${path}<div class="ov-t"><h2><b class="num">${fmtN(shown)}</b> 個${p === 'uac' ? '分發系組' : '校系'}${shown < base.length ? `<small class="ov-of">／共 ${fmtN(base.length)}</small>` : ''}${scope ? ' · ' + esc(scope) : ''}</h2>${outCats > 0 ? `<button class="textbtn ov-note" type="button" data-act="showCats">另有 ${fmtN(outCats)} 個特殊組別沒列出</button>` : ''}</div>`;
     if (!hasScores()) {
       el.innerHTML = `${startHTML()}<div class="ov-h">${head}</div>`;
       return;
