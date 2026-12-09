@@ -1993,7 +1993,8 @@ loadAppData().then(D => {
     return lines.join('\n');
   }
   // ------------------------------------------------------------------ 完整報告 (Markdown): everything needed to judge the situation, for a teacher or a parent (and what 升學顧問 reads)
-  const plain = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  // a list keeps its items apart (；) and runs of numbers inside it (、): 甄試撞期 is "5/14(五) 3、6；5/15(六) 1、2"
+  const plain = h => String(h || '').replace(/<\/span>\s*<span[^>]*>/g, '、').replace(/<\/li>\s*<li[^>]*>/g, '；').replace(/<\/ul>/g, '。').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').replace(/\s*([；。、])\s*/g, '$1').trim();
   const signed = n => (n > 0 ? '+' + n : String(n));
   const mdRow = cells => '| ' + cells.map(x => String(x == null ? '' : x).replace(/\|/g, '／')).join(' | ') + ' |';
   const mdTable = (head, rows) => [mdRow(head), mdRow(head.map(() => '---')), ...rows.map(mdRow)].join('\n');
@@ -2210,91 +2211,96 @@ loadAppData().then(D => {
     if (ask && !ui.adv.turns.some(x => x.text === ask)) advAsk(ask);
   }
   /** The report as a page: the same facts as reportText, drawn with the tool's own parts (落點 pills, bars, checks). */
-  function reportHTML(o) {
+  /** The 完整報告 as plain data for the picture and the PDF (src/card.js): what reportText says, laid out to be looked at. */
+  function reportSpec(o) {
     ensureEval(); ensureUac();
     const c = cur(), has = hasScores(c.S), P = planDepts();
-    const favs = st.fav.map(x => BY_CODE[x]).filter(d => d && !st.plan.includes(d.c));
-    const mark = (($('.appbar .mark') || {}).innerHTML || '').replace(/apm-(bg|hl)/g, 'rpm-$1');
-    const sec = (ic, title, body, sub = '') => `<section class="sec rp-sec">${hIcon(ic, title)}${sub ? `<p class="sub">${sub}</p>` : ''}${body}</section>`;
-    const out = [`<header class="rp-brand"><span class="mark logo" aria-hidden="true">${mark}</span><div><b>116 大學選系報告</b><small>${todayISO()} · ${has ? esc(c.mock ? `模考「${c.name}」` : '學測級分') : '還沒輸入成績'}</small></div></header>`];
-    // 重點
     const scope = has ? scopeDepts() : [], us = has && U ? uScope() : [];
     const facts = [];
-    if (has) {
-      facts.push(`<li><b class="num">${fmtN(scope.filter(d => isGood(tierOf(d))).length)}</b> 個系穩過＋應該過</li>`);
-      if (U && hasAst()) facts.push(`<li>${esc(pathVerdict(pathCompare(scope, us))[0])}</li>`);
-    }
+    if (has) facts.push({ n: fmtN(scope.filter(d => isGood(tierOf(d))).length), label: `個系穩過＋應該過（${scopeName()}）` });
+    if (has && P.length) facts.push({ n: `${P.filter(d => isGood(tierOf(d))).length}/${P.length}`, label: '個志願穩過或應該過' });
     const exam = TIMELINE.find(x => x[2].startsWith('學測（'));
-    if (exam && daysUntil(exam[1]) >= 0) facts.push(`<li>學測還有 <b class="num">${daysUntil(exam[1])}</b> 天</li>`);
-    out.push(`<section class="sec rp-sec rp-top">${P.length ? `<div class="mix-h"><b>志願</b><span class="mix" aria-label="六個志願的落點">${mixHTML(P)}</span></div>` : ''}${facts.length ? `<ul class="facts">${facts.join('')}</ul>` : ''}
-      <h3 class="sec-h3">接下來</h3><ul class="checks">${nextSteps(P).map(checkLi).join('')}</ul></section>`);
-    // 成績
-    if (has) {
-      const cls = t => (t <= 25 ? 'hi' : t <= 50 ? 'mid' : 'lo');
-      const chips = SCORE_KEYS.map(k => {
-        const raw = L.val(c.thS, k), g = L.val(c.S, k);
-        if (raw == null) return `<span class="sr-c lo"><b>${subj(k)}</b><small>沒考</small></span>`;
-        const lv = c.mock ? levelIn(c.std, k, raw) : levelOf(k, raw), top = g != null ? L.topPercent(D.pct, [k], g) : null;
-        return `<span class="sr-c ${top != null ? cls(top) : 'lo'}"><b>${subj(k)} <span class="num">${raw}</span></b><small>${[lv, top != null ? fmtTop(top) : ''].filter(Boolean).join(' · ')}</small></span>`;
-      }).join('');
-      const twoPaths = U && hasAst() ? (() => { const cA = {}, cU = {}; scope.forEach(d => { const t = tierOf(d); cA[t] = (cA[t] || 0) + 1; }); us.forEach(d => { const t = uTier(d); cU[t] = (cU[t] || 0) + 1; }); return `<div class="cmpbars"><span>申請</span>${tierBarHTML(cA, scope.length, { small: true, label: '申請' })}<span>分發</span>${tierBarHTML(cU, us.length, { small: true, label: '分發' })}</div>`; })() : '';
-      out.push(sec('sliders', '成績', `<div class="str-rank">${chips}</div>${twoPaths ? `<h3 class="sec-h3">兩條路的落點（${esc(scopeName())}）</h3>${twoPaths}<div class="rp-legend">${TIERS.map(t => pillHTML(t)).join('')}</div>` : ''}`, '級分 · 標 · 在 115 考生排第幾 %'));
-    }
-    // 志願
-    const card = (d, i) => {
-      const g = planGap(d), t = xTop(d);
+    if (exam && daysUntil(exam[1]) >= 0) facts.push({ n: fmtN(daysUntil(exam[1])), label: '天後學測' });
+    const plan = P.map(d => {
+      const g = has ? planGap(d) : null, t = xTop(d), tier = tierOf(d) || '無資料';
       const need = d.rv ? [...new Set(L.reviewGroups(d.rv).flatMap(x => x.codes))].filter(x => HAVE_CODES.includes(x) && !st.have.includes(x)) : [];
-      const extra = [g ? `<span class="rp-gap">${icon('up', 'xs')}${subj(g.k)} ${g.from} → ${g.to} 就變${pillHTML(g.tier)}</span>` : '', t != null ? `<span>${icon('target', 'xs')}門檻${fmtTop(t)}</span>` : '', `<span>${icon('doc', 'xs')}截止 ${esc(rocDate(d.dd))}</span>`, need.length ? `<span class="rp-need">還沒有 ${need.map(x => `<b class="cd">${x}</b>`).join('')}</span>` : ''].filter(Boolean).join('');
-      return rowHTML(d).replace(/<\/li>\s*$/, `<div class="rp-x">${extra}</div><div class="rp-mix">${compBar(d)}<div class="cb-cap">${compCap(d)}</div></div></li>`).replace('<li class="row"', '<li class="row rp-row"');
-    };
-    if (P.length) out.push(sec('plan', '我的志願', `<ol class="rp-list">${P.map(card).join('')}</ol>`, '每個志願：落點、差多少、多難進、二階怎麼算、還缺的學習歷程'));
-    const ck = planChecks(P);
-    if (ck.length) out.push(sec('shield', '志願檢查', `<ul class="checks">${ck.map(checkLi).join('')}</ul>`));
-    if (P.length || favs.length) out.push(sec('check', '學習歷程', haveStatusHTML(P.length ? P : favs, !!P.length)));
+      return { school: sch(d), name: d.n, tier, tierName: TL[tier], gap: g ? `${subj(g.k)} ${g.from} → ${g.to} 就變${TL[g.tier]}` : '', gapTier: g ? g.tier : '', top: t != null ? `門檻${fmtTop(t)}` : '', due: d.dd ? `截止 ${rocDate(d.dd)}` : '', need: need.length ? `還沒有 ${need.map(x => REVIEW[x] || x).join('、')}` : '' };
+    });
+    const scores = has ? SCORE_KEYS.map(k => {
+      const raw = L.val(c.thS, k), g = L.val(c.S, k);
+      if (raw == null) return { name: subj(k), v: '', note: '', tone: 'lo' };
+      const lv = c.mock ? levelIn(c.std, k, raw) : levelOf(k, raw), top = g != null ? L.topPercent(D.pct, [k], g) : null;
+      return { name: subj(k), v: String(raw), note: [lv, top != null ? fmtTop(top) : ''].filter(Boolean).join(' · '), tone: top == null ? 'lo' : top <= 25 ? 'hi' : top <= 50 ? 'mid' : 'lo' };
+    }) : [];
+    let boost = [], groups = [], more = null;
     if (has) {
-      const { rows, blockers } = boostData(scope), best = bestSteps(rows).slice(0, 4), max = Math.max(1, ...best.map(x => x.b.up));
-      if (best.length) out.push(sec('boost', '怎麼進步', `<ul class="rp-steps">${best.map(({ r, b }) => `<li><b>${subj(r.k)} ${r.cur || '沒考'} → ${b.to}</b><span class="gx-bar"><i style="width:${((b.up / max) * 100).toFixed(1)}%"></i></span><span class="num">${fmtN(b.up)} 個系</span></li>`).join('')}</ul>${blockers.length ? `<p class="hint">擋住最多系的：${esc(blockers.slice(0, 3).map(([w, n]) => `${w}（${n}）`).join('、'))}</p>` : ''}`, '加哪一科、加到幾級分，落點變好的系最多'));
-      const gs = groupFit().slice(0, 6);
-      if (gs.length) out.push(sec('compass', '最有機會的學群', `<ul class="rp-steps">${gs.map(x => `<li><b>${esc(x.g)}</b><span class="gx-bar"><i style="width:${(x.share * 100).toFixed(1)}%"></i></span><span class="num">${x.good}/${x.n}</span></li>`).join('')}</ul>`, '穩過＋應該過的系 / 這個學群的系'));
+      const { rows } = boostData(scope), best = bestSteps(rows).slice(0, 4), max = Math.max(1, ...best.map(x => x.b.up));
+      boost = best.map(({ r, b }) => ({ label: `${subj(r.k)} ${r.cur || '沒考'} → ${b.to}`, share: b.up / max, figure: `${fmtN(b.up)} 個系` }));
+      groups = groupFit().slice(0, 6).map(x => ({ label: x.g, share: x.share, figure: `${x.good}/${x.n}` }));
       if (o.more) {
         const skip = new Set([...st.plan, ...st.fav]);
         const pool = scope.filter(d => !skip.has(d.c)).sort(hardFirst);
-        const li = d => { const t = xTop(d); return `<li>${pillHTML(tierOf(d))}<a href="#d=${d.c}" data-open="${d.c}">${esc(schShort(d))} ${nameHTML(d.n)}</a>${t != null ? `<small class="num">${fmtTop(t)}</small>` : ''}</li>`; };
-        const good = pool.filter(d => isGood(tierOf(d))).slice(0, 10), reach = pool.filter(d => tierOf(d) === '衝').slice(0, 6);
-        if (good.length || reach.length) out.push(sec('search', '還可以考慮', `${good.length ? `<ul class="better rp-more">${good.map(li).join('')}</ul>` : ''}${reach.length ? `<h3 class="sec-h3">可以衝</h3><ul class="better rp-more">${reach.map(li).join('')}</ul>` : ''}`, `${esc(scopeName())}裡難進的在前；右邊是 115 門檻在考生前幾 %`));
+        const li = d => { const t = xTop(d); return { tier: tierOf(d), name: `${schShort(d)} ${d.n}`, top: t != null ? fmtTop(t) : '' }; };
+        more = { good: pool.filter(d => isGood(tierOf(d))).slice(0, 10).map(li), reach: pool.filter(d => tierOf(d) === '衝').slice(0, 6).map(li), sub: `${scopeName()}裡難進的在前；右邊是 115 門檻在考生前幾 %` };
       }
     }
-    out.push(foldHTML('落點怎麼算', '一階：照 116 的科目、倍率和順序一關一關看，每關只跟 115 同樣科目的最低級分比；116 改用 115 沒篩過的科目時判「看不出」。門檻前 x%：115 最難那一關的分數在考生排前幾 %，越小越難進（不是教得好不好）。落點是估計，不是錄取機率。'));
-    // the brand: a printed or forwarded report leads back here
-    const qr = ($('#qrTpl') || {}).innerHTML || '';
-    out.push(`<footer class="rp-foot">${qr ? `<span class="rp-qr" aria-hidden="true">${qr}</span>` : ''}<div><b>用大學選系做你自己的報告</b><span>jaypengx.com/apply</span><small>免費、不用註冊，輸入成績就看得到落點。</small></div></footer>`);
-    return out.join('');
+    return {
+      title: '116 大學選系報告',
+      sub: `${todayISO()} · ${has ? (c.mock ? `模考「${c.name}」` : '學測級分') : '還沒輸入成績'}`,
+      facts,
+      verdict: has && U && hasAst() ? pathVerdict(pathCompare(scope, us))[0] : '',
+      plan, scores, boost, groups, more,
+      // 審查資料 codes (N, O…) mean nothing outside the app
+      next: nextSteps(P).map(x => ({ ...x, title: plain(x.title), body: plain(x.body).replace(/(^|；)[A-Q] (?=\S)/g, '$1') })),
+      checks: planChecks(P).map(x => ({ ...x, title: plain(x.title), body: plain(x.body) })),
+      note: '落點是估計，不是錄取機率：一階照 116 的科目、倍率和順序，跟 115 同樣科目的最低級分比。門檻前 x%：115 最難那一關在考生排前幾 %，越小越難進（不是教得好不好）。',
+      qr: ($('#qrTpl') || {}).innerHTML || '',
+    };
   }
+  // 完整報告 is something to keep and pass on (Jay 12-09: "save as beautiful image/file as well not only view in
+  // app cause if you wanna view you can already click through the tabs"): the sheet shows the picture that is saved.
   function openReport() {
     const dlg = $('#report');
     ui.rep = ui.rep || { more: true };
     const draw = () => {
-      const txt = reportText(ui.rep);
-      ui.repText = txt;
-      $('#rpBody').innerHTML = `<div class="rp-act"><button class="btn primary sm" type="button" data-act="repShare">${icon('upload', 'sm')}分享</button><button class="btn sm" type="button" data-act="repPrint" title="列印，或存成 PDF">${icon('print', 'sm')}列印</button><button class="btn sm" type="button" data-act="repCopy" title="複製文字">${icon('copy', 'sm')}複製</button><button class="btn sm" type="button" data-act="repDownload">${icon('download', 'sm')}.md</button></div>
+      ui.repText = reportText(ui.rep);
+      ui.repFile = null;
+      $('#rpBody').innerHTML = `<div class="rp-act"><button class="btn primary" type="button" data-act="repImage">${icon('download', 'sm')}存成圖片</button><button class="btn" type="button" data-act="repPdf">${icon('doc', 'sm')}存成 PDF</button><button class="btn" type="button" data-act="repShare">${icon('upload', 'sm')}分享</button></div>
         <label class="fcheck rp-opt"><input type="checkbox" data-rep="more" ${ui.rep.more ? 'checked' : ''}> 附上還可以考慮的校系</label>
-        <div class="rp-page">${reportHTML(ui.rep)}</div>
-        <details class="fold rp-raw"><summary>${icon('chevR', 'sm')}純文字版（${fmtN(txt.length)} 字）</summary><textarea class="mv-code rp-text" readonly rows="14" aria-label="報告內容">${esc(txt)}</textarea></details>
-        <p class="hint">報告只在你分享、列印、複製或下載時才離開這台裝置，裡面沒有姓名或學校。</p>`;
+        <div class="rp-prev" id="rpPrev"><p class="hint">畫報告中…</p></div>
+        <details class="fold rp-raw"><summary>${icon('chevR', 'sm')}純文字版（${fmtN(ui.repText.length)} 字）</summary><div class="rp-raw-act"><button class="btn sm" type="button" data-act="repCopy">${icon('copy', 'sm')}複製</button><button class="btn sm" type="button" data-act="repDownload">${icon('download', 'sm')}.md</button></div><textarea class="mv-code rp-text" readonly rows="12" aria-label="報告內容">${esc(ui.repText)}</textarea></details>
+        <p class="hint">報告只在你存下來、分享或複製時才離開這台裝置，裡面沒有姓名或學校。</p>`;
+      const spec = reportSpec(ui.rep), id = (ui.repId = (ui.repId || 0) + 1);
+      ui.repSpec = spec;
+      window.ReportCard.png(spec).then(b => {
+        if (id !== ui.repId) return;
+        ui.repPng = b;
+        if (ui.repUrl) URL.revokeObjectURL(ui.repUrl);
+        ui.repUrl = URL.createObjectURL(b);
+        const box = $('#rpPrev');
+        if (box) box.innerHTML = `<img src="${ui.repUrl}" alt="完整報告的圖片：${esc(spec.sub)}">`;
+      }, () => { const box = $('#rpPrev'); if (box) box.innerHTML = '<p class="hint">這台裝置畫不出圖片，可以用文字版。</p>'; });
     };
-    $('#rpBody').innerHTML = '<p class="hint">整理中…</p>';
+    $('#rpBody').innerHTML = '<div class="rp-prev"><p class="hint">畫報告中…</p></div>';
     if (!dlg.open) dlg.showModal();
     ui.repDraw = draw;
     setTimeout(draw, 30);
   }
-  /** Print (or save as PDF) the report alone, light, with its brand foot. */
-  function printReport() {
-    const root = document.documentElement, was = root.getAttribute('data-theme');
-    root.setAttribute('data-theme', 'light');
-    document.body.classList.add('print-rep');
-    const done = () => { document.body.classList.remove('print-rep'); if (was) root.setAttribute('data-theme', was); else root.removeAttribute('data-theme'); window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done);
-    setTimeout(() => { window.print(); setTimeout(done, 1000); }, 60);
+  /** The picture or the PDF to the phone: the share sheet where it takes files (儲存影像、儲存到檔案), a download elsewhere. */
+  async function saveReport(kind) {
+    try {
+      const blob = kind === 'pdf' ? await window.ReportCard.pdf(ui.repSpec) : ui.repPng || (await window.ReportCard.png(ui.repSpec));
+      const name = `apply116-report-${todayISO()}.${kind === 'pdf' ? 'pdf' : 'png'}`;
+      const file = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/.test(navigator.userAgent)) {
+        await navigator.share({ files: [file], title: '116 大學選系報告' }).catch(e => { if (e && e.name !== 'AbortError') throw e; });
+        return;
+      }
+      download(name, blob, blob.type);
+      toast(kind === 'pdf' ? '已存成 PDF' : '已存成圖片');
+    } catch (e) {
+      toast('存不下來，請再試一次');
+    }
   }
   /** Clipboard, or the old select-and-copy where the Clipboard API is not allowed (file:// pages, older Safari). */
   function copyText(txt, msg) {
@@ -2302,11 +2308,12 @@ loadAppData().then(D => {
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject(new Error('no clipboard'))).then(() => toast(msg), () => toast(old() ? msg : '無法自動複製，請長按文字選取後複製'));
   }
   function download(name, text, type) {
-    const blob = new Blob([text], { type });
+    const blob = text instanceof Blob ? text : new Blob([text], { type });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
-    document.body.appendChild(a);
+    // inside the open sheet: the page behind a modal sheet is inert, and a link there loses its file name
+    ($('dialog[open]') || document.body).appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
@@ -3275,10 +3282,16 @@ loadAppData().then(D => {
       toast(/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document ? '按 Safari 的「分享」，再選「加入主畫面」' : '在瀏覽器的選單選「加到主畫面」或「安裝」');
     },
     repCopy: () => copyText(ui.repText, '已複製報告'),
-    repDownload: () => download(`116選系報告-${todayISO()}.md`, ui.repText, 'text/markdown;charset=utf-8'),
+    repDownload: () => download(`apply116-report-${todayISO()}.md`, ui.repText, 'text/markdown;charset=utf-8'),
     // the text with its link back (a chat or a mail shows the report and where to make one)
-    repShare: () => (navigator.share ? navigator.share({ title: '116 大學選系報告', text: ui.repText }).catch(() => {}) : copyText(ui.repText, '已複製報告')),
-    repPrint: () => printReport(),
+    // 分享: the picture itself where the phone takes files, else the words
+    repShare: () => {
+      const file = ui.repPng && typeof File === 'function' ? new File([ui.repPng], `apply116-report-${todayISO()}.png`, { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: '116 大學選系報告' }).catch(() => {});
+      return navigator.share ? navigator.share({ title: '116 大學選系報告', text: ui.repText }).catch(() => {}) : copyText(ui.repText, '已複製報告');
+    },
+    repImage: () => saveReport('png'),
+    repPdf: () => saveReport('pdf'),
     repClose: () => $('#report').close(),
     advOpen: b => openAdv(b && b.dataset.ask),
     advAsk: b => advAsk(b.dataset.ask),
@@ -3552,5 +3565,5 @@ loadAppData().then(D => {
   setTab(startTab, true);
   route();
   side.start();
-  window.__app = { D, st: () => st, evaluate: c => EV.get(c), evaluateUac: c => { ensureUac(); return UEV.get(c); }, ctx: () => cur(), render };
+  window.__app = { D, st: () => st, reportSpec: o => reportSpec(o || { more: true }), evaluate: c => EV.get(c), evaluateUac: c => { ensureUac(); return UEV.get(c); }, ctx: () => cur(), render };
 });

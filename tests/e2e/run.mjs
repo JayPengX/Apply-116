@@ -259,12 +259,20 @@ try {
     await page.waitForSelector('#report .rp-text', { state: 'attached' });
     const rep = await page.inputValue('#report .rp-text');
     ok(!rep.includes('AI') && rep.includes('## 成績') && rep.includes('## 我的志願') && (rep.match(/^### [1-6]\. /gm) || []).length === 6 && rep.includes('115 最低'), `完整報告 has scores and all 6 志願 with their 115 cuts, no AI prompt (${rep.length} 字)`);
-    // the report is a page to look at, not a wall of text: what to do next first, each 志願 drawn as a card, and it says where it came from
-    const rp = await page.evaluate(() => {
-      const r = document.querySelector('#report .rp-page');
-      return { cards: r.querySelectorAll('.rp-list > .row').length, next: r.querySelectorAll('.rp-top .checks li').length, qr: !!r.querySelector('.rp-foot .rp-qr svg rect, .rp-foot .rp-qr svg path'), brand: /大學選系/.test(r.querySelector('.rp-brand').textContent), foot: /jaypengx\.com\/apply/.test(r.querySelector('.rp-foot').textContent), rawOpen: document.querySelector('#report .rp-raw').open };
+    // the report is something to keep (Jay 12-09: "save as beautiful image/file"): the sheet shows the picture that is saved,
+    // with what to do next, all six 志願, the brand and a QR back to the tool; a PDF of the same on A4 pages
+    await page.waitForSelector('#report #rpPrev img');
+    const rp = await page.evaluate(async () => {
+      const img = document.querySelector('#report #rpPrev img');
+      await img.decode();
+      const spec = window.__app.reportSpec();
+      return { w: img.naturalWidth, h: img.naturalHeight, plan: spec.plan.length, tiers: spec.plan.every(d => d.tierName), next: spec.next.length, qr: /<path/.test(spec.qr), rawOpen: document.querySelector('#report .rp-raw').open };
     });
-    ok(rp.cards === 6 && rp.next >= 2 && rp.qr && rp.brand && rp.foot && !rp.rawOpen, `完整報告 opens as cards with 接下來, the brand and a QR to the tool; the plain text stays folded (${JSON.stringify(rp)})`);
+    ok(rp.w === 1080 && rp.h > 2400 && rp.plan === 6 && rp.tiers && rp.next >= 2 && rp.qr && !rp.rawOpen, `完整報告 is a picture with 接下來, the six 志願 and a QR back to the tool; the plain text stays folded (${JSON.stringify(rp)})`);
+    const [png] = await Promise.all([page.waitForEvent('download'), page.click('#report [data-act="repImage"]')]);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('#report [data-act="repPdf"]')]);
+    const pdfText = readFileSync(await pdf.path()).toString('latin1');
+    ok(png.suggestedFilename().endsWith('.png') && readFileSync(await png.path()).subarray(1, 4).toString() === 'PNG' && /^%PDF-1\.4/.test(pdfText) && Number((/\/Count (\d+)/.exec(pdfText) || [])[1]) >= 2 && /%%EOF\s*$/.test(pdfText), `存成圖片 saves a PNG and 存成 PDF an A4 PDF of ${(/\/Count (\d+)/.exec(pdfText) || [])[1]} pages`);
     ok(/^## 重點/m.test(rep) && /^### 接下來/m.test(rep) && /^1\. /m.test(rep) && (rep.match(/^- 多難進：115 最難的一關在考生前 [\d.]+%/gm) || []).length >= 5 && /^> 用「大學選系」做你自己的報告：https:\/\/jaypengx\.com\/apply\//m.test(rep), '完整報告 text starts with 重點 and numbered next steps, says how hard each 志願 is (前 x%) and ends with a link to the tool');
     await page.click('#report [data-act="repClose"]');
     // 我的學習歷程 (準備清單): tick what you have, each 志願 says what is still missing
