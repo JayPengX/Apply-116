@@ -170,6 +170,12 @@ try {
     // show 不符 and check NTU law is blocked by 數B 檢定
     await page.click('#overview [data-tier="不符"]');
     ok((await page.locator('#overview [data-tier="不符"]').getAttribute('aria-pressed')) === 'true', 'legend toggles a tier');
+    // the headline counts the 落點 picked, the same as the list (Jay 12-09: the total read as misleading)
+    const picked = async () => (await page.$$eval('#overview .legend [data-tier][aria-pressed="true"] b', bs => bs.reduce((n, b) => n + Number(b.textContent.replace(/,/g, '')), 0)));
+    ok((await ovCount()) === (await picked()), `headline = the tiers picked (${await ovCount()})`);
+    await page.click('#overview [data-tier="穩"]');
+    ok((await ovCount()) === (await picked()) && (await page.locator('#overview .ov-of').count()) === 1, 'hiding 穩過 drops it from the headline, the total beside it');
+    await page.click('#overview [data-tier="穩"]');
     await page.fill('#q', '臺灣大學 法律');
     await page.waitForTimeout(400);
     const why = await page.locator('#list .row').first().innerText();

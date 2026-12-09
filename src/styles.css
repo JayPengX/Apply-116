@@ -244,6 +244,7 @@ details.more>summary:hover{color:var(--text)}
 .ov-note{font-size:13px;color:var(--text-3);font-weight:500;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
 .ov-note:hover{color:var(--text)}
 .ov-h h2 b{font-size:26px;font-weight:800;color:var(--text);margin-right:2px;letter-spacing:-.01em}
+.ov-h h2 .ov-of{margin-left:4px;font-size:13px;font-weight:500;color:var(--text-3)}
 .ov-h p{color:var(--text-2);font-size:14px}
 .ov-h p b{color:var(--text)}
 .tierbar{display:flex;gap:2px;height:28px}
