@@ -2002,3 +2002,14 @@ html.pass-open{overflow:hidden}
 .rp-raw{margin-top:16px}
 .rp-raw-act{display:flex;gap:8px;margin:8px 0}
 .rp-text{min-height:240px;font-size:12.5px}
+
+.plan-choices,.plan-compare{display:grid;gap:18px;min-width:0;align-content:start}
+.plan-dates{min-width:0}
+.cal .d{font-variant-numeric:tabular-nums}
+#plan{container-type:inline-size}
+@media screen{
+  @container (min-width:960px){
+    .plan-compare{grid-template-columns:minmax(0,1.5fr) minmax(350px,1fr);align-items:start;gap:20px}
+    .plan-dates{position:sticky;top:88px;max-height:calc(100dvh - 112px);overflow:auto;scrollbar-gutter:stable}
+  }
+}
