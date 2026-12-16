@@ -2013,3 +2013,17 @@ html.pass-open{overflow:hidden}
     .plan-dates{position:sticky;top:88px;max-height:calc(100dvh - 112px);overflow:auto;scrollbar-gutter:stable}
   }
 }
+
+/* Adaptive */
+
+.ov-h { padding: 15px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.ov-h h2 b { font-variant-numeric: tabular-nums; }
+.rail .filter-h { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: 12px; border-radius: 12px; }
+.sheet-h { border-bottom: 1px solid var(--line); }
+.d-head h2 { text-wrap: balance; letter-spacing: -.015em; }
+@media (pointer:coarse) { .tabs button, .sheet-b .btn, .icon-btn { min-height: 44px; } }
+@media (prefers-reduced-motion:no-preference) {
+  .btn { transition: background-color .16s ease, box-shadow .16s ease; }
+  .btn.primary:hover { box-shadow: 0 8px 20px -12px var(--ink); }
+}
+
