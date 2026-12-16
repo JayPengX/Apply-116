@@ -1964,11 +1964,11 @@ loadAppData().then(D => {
     const tabs = [['plan', '志願', `${P.length}/6`], ['fav', '收藏', String(favs.length)], ['prep', '準備清單', '']];
     // the 6 picks: their balance as six slots, problems flagged above the list
     const bad = checks.filter(x => x.state === 'bad' || x.state === 'warn'), rest = checks.filter(x => !bad.includes(x));
-    const planBody = `${P.length ? `<section class="sec mixcard"><div class="mix-h"><b>搭配</b><span class="mix" aria-label="六個志願的落點">${mix}</span></div></section>` : ''}
+    const planBody = `${P.length ? '<div class="plan-compare"><div class="plan-choices">' : ''}${P.length ? `<section class="sec mixcard"><div class="mix-h"><b>搭配</b><span class="mix" aria-label="六個志願的落點">${mix}</span></div></section>` : ''}
       ${bad.length ? `<ul class="checks warns">${bad.map(checkLi).join('')}</ul>` : ''}
       <section class="sec">${hIcon('plan', '六個志願')}<p class="sub">已排 ${P.length}/6・順序就是你的偏好</p><ol class="slots" id="planList">${slots}</ol></section>
       ${rest.length ? `<section class="sec">${hIcon('shield', '檢查')}<p class="sub">落點搭配、撞期、同校規定和費用</p><ul class="checks">${rest.map(checkLi).join('')}</ul></section>` : ''}
-      ${P.length ? `<section class="sec">${hIcon('cal', '二階行事曆')}<p class="sub">審查資料截止、甄試、放榜和統一日期</p>${calendarHTML(P)}</section>` : ''}`;
+      ${P.length ? `</div><section class="sec plan-dates">${hIcon('cal', '二階行事曆')}<p class="sub">審查資料截止、甄試、放榜和統一日期</p>${calendarHTML(P)}</section></div>` : ''}`;
     const favBody = `<section class="sec">${hIcon('star', '收藏')}<p class="sub">${favs.length ? `${favs.length} 個 · 從這裡排進志願` : '在「找校系」按星號收藏想考慮的校系'}</p>${favs.length ? `<ol class="favs" id="favList">${favRows}</ol>` : `<div style="margin-top:14px"><button class="btn primary" type="button" data-tab="explore">${icon('search', 'sm')}去找校系</button></div>`}</section>`;
     const prepBody = haveHTML(P) + prepHTML(P);
     const h = `<header class="page-h"><div><h1>志願</h1><p>最多 6 個，順序就是你的偏好。</p></div>
