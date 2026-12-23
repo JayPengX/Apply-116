@@ -1,4 +1,4 @@
-# Built, tested (and in a browser), and the built page the same as the committed docs/index.html, on every push.
+# Built, tested (and in a browser), and the built pages and data file the same as the committed docs/, on every push.
 name: Test
 on: [push, pull_request]
 # The run's GitHub token reads the code only (as every Orbit workflow: actions by commit).
@@ -18,5 +18,5 @@ jobs:
       - run: npm test
       - run: npx -y playwright@1.49.1 install --with-deps chromium && npm i --no-save playwright@1.49.1
       - run: npm run test:e2e
-      - name: Built page matches committed docs/index.html
-        run: git diff --exit-code docs/index.html
+      - name: Built pages and data file match the committed docs/
+        run: git diff --exit-code docs/ && test -z "$(git status --porcelain docs/)"

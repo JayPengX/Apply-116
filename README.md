@@ -101,7 +101,7 @@
 
 - 線上版：<https://jaypengx.com/apply/>。Orbit-Showcase 的部署（`.github/workflows/deploy.yml`）從這個 repo 的 main 拿 `docs/`，放到 jaypengx.com/apply/；它每小時看一次這裡的 main 有沒有新的，有就重新部署（`scripts/demo/stale.mjs`），所以推到 main 後白天約一小時內上線（最晚隔天早上）。
 - 舊網址：GitHub Pages 只部署 [`moved/index.html`](moved/index.html)，一打開就轉到新網址，不顯示任何頁面，也不帶任何資料（新網址從頭開始）；只有校系連結（`#d=校系代碼`）照樣帶過去。以前轉址帶資料用的 `#moved=` 連結打開也不會帶入任何東西。
-- 離線版：下載 [`docs/index.html`](docs/index.html)，用瀏覽器打開就好（沒有 Orbit Pass，資料只在那個瀏覽器）。
+- 離線版：下載 [`docs/offline.html`](docs/offline.html)（資料在檔案裡的同一個網頁），用瀏覽器打開就好（沒有 Orbit Pass，資料只在那個瀏覽器）。
 
 **存資料只有兩種：**
 
@@ -187,7 +187,7 @@
 pip install xlrd            # 只有重新解析官方 xls 時需要；也需要 poppler-utils (pdftotext)
 npm run data                # 官方原始檔 → data/official/*.json → build/app-data.json
 npm ci                      # esbuild（壓縮 JS、CSS）
-npm run build               # → dist/index.html 與 docs/index.html（單一檔案，jaypengx.com/apply/ 上的就是 docs/）
+npm run build               # → dist/ 與 docs/：index.html 加 data/app-data.<hash>.gz（jaypengx.com/apply/ 上的就是 docs/），和單一檔案的 offline.html
 python3 scripts/font_digits.py bricolage.woff2   # 只有換數字字型時：Bricolage Grotesque 取 0–9 → src/vendor/digits.woff2（需要 fonttools、brotli）
 npm test                    # 邏輯與資料測試（node --test）
 npm run test:e2e            # 瀏覽器測試（Playwright Chromium；擋掉所有網路請求）

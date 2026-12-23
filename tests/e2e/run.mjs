@@ -1,4 +1,4 @@
-// Browser tests for the built single-file page. Run after `npm run build`: node tests/e2e/run.mjs
+// Browser tests for the built single-file page (offline.html). Run after `npm run build`: node tests/e2e/run.mjs
 // Uses Playwright's Chromium. Every network request is blocked to prove the page works offline.
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const URL_ = process.env.URL || pathToFileURL(join(root, 'dist', 'index.html')).href;
+const URL_ = process.env.URL || pathToFileURL(join(root, 'dist', 'offline.html')).href; // (the one-file download; tests/e2e/online.mjs: index.html and its data file over HTTP)
 const SHOTS = process.env.SHOTS || join(root, 'build', 'shots');
 mkdirSync(SHOTS, { recursive: true });
 let failures = 0;
@@ -628,6 +628,8 @@ try {
       const u = new URL(r.request().url());
       if (u.host === 'jaypengx.github.io') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: readFileSync(join(root, 'moved', 'index.html')) });
       if (u.host === 'jaypengx.com' && u.pathname === '/apply/') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: page_ });
+      // (The page's own files beside it: its data file, the service worker.)
+      if (u.host === 'jaypengx.com' && /^\/apply\/(data\/[\w.-]+\.gz|sw\.js)$/.test(u.pathname)) return r.fulfill({ contentType: u.pathname.endsWith('.js') ? 'text/javascript' : 'application/gzip', body: readFileSync(join(root, 'dist', u.pathname.slice(7))) });
       return r.abort();
     });
     const page = await ctx.newPage();

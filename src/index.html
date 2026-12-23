@@ -9,6 +9,7 @@
 <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel="preload" href="__DATA_URL__" as="fetch" crossorigin>
 <meta name="application-name" content="大學選系">
 <meta name="apple-mobile-web-app-title" content="大學選系">
 <meta name="mobile-web-app-capable" content="yes">
@@ -149,7 +150,7 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="application/octet-stream" id="app-data">/*__DATA__*/</script>
+<script type="application/octet-stream" id="app-data" data-src="__DATA_URL__"></script>
 <script>/*__INFLATE__*/</script>
 <script>/*__LOGIC__*/</script>
 <script>window.EXAM_INDEX=/*__EXAMS__*/;</script>

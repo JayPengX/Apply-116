@@ -1,14 +1,27 @@
-/* 116 大學選系 (申請＋分發): interface. Depends on window.Logic (src/logic.js, the pure scoring rules) and the embedded #app-data (gzipped JSON, base64). */
-/** The embedded data: base64 → gzip → JSON. DecompressionStream where there is one, tiny-inflate otherwise. */
+/* 116 大學選系 (申請＋分發): interface. Depends on window.Logic (src/logic.js, the pure scoring rules) and the data file #app-data names (gzipped JSON, scripts/build.mjs). */
+/** The data: its file (preloaded by the page's head) → gzip → JSON. DecompressionStream where there is one, tiny-inflate otherwise. */
 async function loadAppData() {
-  const b64 = document.getElementById('app-data').textContent.trim();
-  const bin = atob(b64), gz = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
+  const el = document.getElementById('app-data');
+  let gz;
+  // (offline.html carries it inside, base64.)
+  if (el.textContent.trim()) {
+    const bin = atob(el.textContent.trim());
+    gz = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
+  } else {
+    const res = await fetch(el.dataset.src);
+    if (!res.ok) throw new Error('data ' + res.status);
+    gz = new Uint8Array(await res.arrayBuffer());
+  }
+  // (A server that sent it unpacked, Content-Encoding: gzip: the JSON itself.)
+  if (gz[0] !== 0x1f || gz[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(gz));
   if (window.DecompressionStream) return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   // gzip: a 10-byte header (no name or extras, written by the build), raw deflate, then CRC32 and the size (LE)
   const n = gz[gz.length - 4] | (gz[gz.length - 3] << 8) | (gz[gz.length - 2] << 16) | (gz[gz.length - 1] << 24);
   return JSON.parse(new TextDecoder().decode(window.tinyInflate(gz.subarray(10, gz.length - 8), new Uint8Array(n >>> 0))));
 }
+// Kept for offline (docs/sw.js); a browser without one, or a page opened from a file, goes on without it.
+if ("serviceWorker" in navigator && window.isSecureContext && location.protocol !== "file:") addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 loadAppData().then(D => {
   'use strict';
   const L = window.Logic;
@@ -3566,4 +3579,16 @@ loadAppData().then(D => {
   route();
   side.start();
   window.__app = { D, st: () => st, reportSpec: o => reportSpec(o || { more: true }), evaluate: c => EV.get(c), evaluateUac: c => { ensureUac(); return UEV.get(c); }, ctx: () => cur(), render };
+}, () => {
+  // (The data file didn't come: offline on a first visit, or the network failed.)
+  const box = document.createElement('div');
+  box.setAttribute('role', 'alert');
+  box.style.cssText = 'margin:24px;padding:16px;border-radius:12px;background:rgba(127,127,127,.12);font:16px/1.5 system-ui,sans-serif';
+  box.textContent = '校系資料沒有載入，請確認網路後再試一次。';
+  const again = document.createElement('button');
+  again.textContent = '重新載入';
+  again.style.cssText = 'display:block;margin-top:12px;min-height:44px;padding:0 16px;font:inherit';
+  again.onclick = () => location.reload();
+  box.append(again);
+  document.body.prepend(box);
 });
